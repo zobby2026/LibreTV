@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-09T04:30:09.913Z",
+  "updated_at": "2026-12-10T08:42:12.794Z",
   "source": "douban",
   "hero": [
     {
@@ -311,6 +311,20 @@
           "w": "2026 / 中国大陆 / 剧情 / 胡坤 温若寒 于小忱 / 唐嫣 俞飞鸿"
         },
         {
+          "id": "db_37069655",
+          "t": "云初令",
+          "y": 2026,
+          "d": "2026",
+          "r": 0,
+          "a": "#7ae582",
+          "b": "#0d2412",
+          "ty": "剧集",
+          "kind": "剧集",
+          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2936060033.jpg",
+          "backdrop": "",
+          "w": "2026 / 中国大陆 / 古装 / 朱锐斌 / 虞书欣 张云龙"
+        },
+        {
           "id": "db_35235320",
           "t": "两京十五日",
           "y": 2026,
@@ -323,34 +337,6 @@
           "poster": "/api/img?url=https%3A%2F%2Fimg2.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937593221.jpg",
           "backdrop": "",
           "w": "2026 / 中国大陆 / 剧情 古装 / 张黎 / 成毅 林更新"
-        },
-        {
-          "id": "db_37806882",
-          "t": "我的有罪之人",
-          "y": 2026,
-          "d": "2026",
-          "r": 8.4,
-          "a": "#ff8c42",
-          "b": "#2b1608",
-          "ty": "剧集",
-          "kind": "剧集",
-          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2935797899.jpg",
-          "backdrop": "",
-          "w": "2026 / 韩国 / 剧情 喜剧 爱情 / 朴丹熙 / 任时完 薛仁雅"
-        },
-        {
-          "id": "db_39113971",
-          "t": "好好生活",
-          "y": 2026,
-          "d": "2026",
-          "r": 0,
-          "a": "#e86f51",
-          "b": "#2b130e",
-          "ty": "剧集",
-          "kind": "剧集",
-          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2938103664.jpg",
-          "backdrop": "",
-          "w": "2026 / 中国大陆 / 刘力辉 / 王俊凯 瞿颖"
         },
         {
           "id": "db_37463990",
@@ -367,18 +353,46 @@
           "w": "2026 / 中国大陆 / 剧情 悬疑 犯罪 / 郑晓龙 金晔 / 郭京飞 宋茜"
         },
         {
-          "id": "db_35235327",
-          "t": "古乐风华录",
+          "id": "db_34607563",
+          "t": "第二个信号",
+          "y": 2026,
+          "d": "2026",
+          "r": 9.3,
+          "a": "#ffd27a",
+          "b": "#29200b",
+          "ty": "剧集",
+          "kind": "剧集",
+          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937733355.jpg",
+          "backdrop": "",
+          "w": "2026 / 韩国 / 剧情 悬疑 犯罪 / 安泰镇 / 李帝勋 金惠秀"
+        },
+        {
+          "id": "db_39113971",
+          "t": "好好生活",
           "y": 2026,
           "d": "2026",
           "r": 0,
-          "a": "#f4a261",
-          "b": "#2a1a0c",
+          "a": "#e86f51",
+          "b": "#2b130e",
           "ty": "剧集",
           "kind": "剧集",
-          "poster": "/api/img?url=https%3A%2F%2Fimg2.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2922758741.jpg",
+          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2938103664.jpg",
           "backdrop": "",
-          "w": "2026 / 中国大陆 / 奇幻 古装 / 赵一龙 / 李一桐 陈鑫海"
+          "w": "2026 / 中国大陆 / 刘力辉 / 王俊凯 瞿颖"
+        },
+        {
+          "id": "db_37806882",
+          "t": "我的有罪之人",
+          "y": 2026,
+          "d": "2026",
+          "r": 8.4,
+          "a": "#ff8c42",
+          "b": "#2b1608",
+          "ty": "剧集",
+          "kind": "剧集",
+          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2935797899.jpg",
+          "backdrop": "",
+          "w": "2026 / 韩国 / 剧情 喜剧 爱情 / 朴丹熙 / 任时完 薛仁雅"
         },
         {
           "id": "db_27296651",
@@ -409,32 +423,18 @@
           "w": "2026 / 中国大陆 / 剧情 爱情 / 猫的树 / 杨超越 董思成"
         },
         {
-          "id": "db_36675942",
-          "t": "小城良方",
+          "id": "db_35235327",
+          "t": "古乐风华录",
           "y": 2026,
           "d": "2026",
-          "r": 8.1,
-          "a": "#ff8c42",
-          "b": "#2b1608",
+          "r": 0,
+          "a": "#f4a261",
+          "b": "#2a1a0c",
           "ty": "剧集",
           "kind": "剧集",
-          "poster": "/api/img?url=https%3A%2F%2Fimg2.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2936709341.jpg",
+          "poster": "/api/img?url=https%3A%2F%2Fimg2.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2922758741.jpg",
           "backdrop": "",
-          "w": "2026 / 中国大陆 / 剧情 / 张晓波 / 肖战 倪大红"
-        },
-        {
-          "id": "db_34607563",
-          "t": "第二个信号",
-          "y": 2026,
-          "d": "2026",
-          "r": 9.2,
-          "a": "#ffd27a",
-          "b": "#29200b",
-          "ty": "剧集",
-          "kind": "剧集",
-          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937733355.jpg",
-          "backdrop": "",
-          "w": "2026 / 韩国 / 剧情 悬疑 犯罪 / 安泰镇 / 李帝勋 金惠秀"
+          "w": "2026 / 中国大陆 / 奇幻 古装 / 赵一龙 / 李一桐 陈鑫海"
         }
       ]
     },
@@ -459,6 +459,21 @@
           "w": "2026 / 中国大陆 / 剧情 / 胡坤 温若寒 于小忱 / 唐嫣 俞飞鸿"
         },
         {
+          "id": "db_37069655",
+          "t": "云初令",
+          "y": 2026,
+          "d": "2026",
+          "r": 0,
+          "a": "#7ae582",
+          "b": "#0d2412",
+          "ty": "剧集",
+          "kind": "剧集",
+          "rg": "大陆",
+          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2936060033.jpg",
+          "backdrop": "",
+          "w": "2026 / 中国大陆 / 古装 / 朱锐斌 / 虞书欣 张云龙"
+        },
+        {
           "id": "db_35235320",
           "t": "两京十五日",
           "y": 2026,
@@ -472,21 +487,6 @@
           "poster": "/api/img?url=https%3A%2F%2Fimg2.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937593221.jpg",
           "backdrop": "",
           "w": "2026 / 中国大陆 / 剧情 古装 / 张黎 / 成毅 林更新"
-        },
-        {
-          "id": "db_39113971",
-          "t": "好好生活",
-          "y": 2026,
-          "d": "2026",
-          "r": 0,
-          "a": "#e86f51",
-          "b": "#2b130e",
-          "ty": "剧集",
-          "kind": "剧集",
-          "rg": "大陆",
-          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2938103664.jpg",
-          "backdrop": "",
-          "w": "2026 / 中国大陆 / 刘力辉 / 王俊凯 瞿颖"
         },
         {
           "id": "db_37463990",
@@ -504,19 +504,19 @@
           "w": "2026 / 中国大陆 / 剧情 悬疑 犯罪 / 郑晓龙 金晔 / 郭京飞 宋茜"
         },
         {
-          "id": "db_35235327",
-          "t": "古乐风华录",
+          "id": "db_39113971",
+          "t": "好好生活",
           "y": 2026,
           "d": "2026",
           "r": 0,
-          "a": "#f4a261",
-          "b": "#2a1a0c",
+          "a": "#e86f51",
+          "b": "#2b130e",
           "ty": "剧集",
           "kind": "剧集",
           "rg": "大陆",
-          "poster": "/api/img?url=https%3A%2F%2Fimg2.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2922758741.jpg",
+          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2938103664.jpg",
           "backdrop": "",
-          "w": "2026 / 中国大陆 / 奇幻 古装 / 赵一龙 / 李一桐 陈鑫海"
+          "w": "2026 / 中国大陆 / 刘力辉 / 王俊凯 瞿颖"
         },
         {
           "id": "db_27296651",
@@ -549,6 +549,21 @@
           "w": "2026 / 中国大陆 / 剧情 爱情 / 猫的树 / 杨超越 董思成"
         },
         {
+          "id": "db_35235327",
+          "t": "古乐风华录",
+          "y": 2026,
+          "d": "2026",
+          "r": 0,
+          "a": "#f4a261",
+          "b": "#2a1a0c",
+          "ty": "剧集",
+          "kind": "剧集",
+          "rg": "大陆",
+          "poster": "/api/img?url=https%3A%2F%2Fimg2.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2922758741.jpg",
+          "backdrop": "",
+          "w": "2026 / 中国大陆 / 奇幻 古装 / 赵一龙 / 李一桐 陈鑫海"
+        },
+        {
           "id": "db_36675942",
           "t": "小城良方",
           "y": 2026,
@@ -564,34 +579,19 @@
           "w": "2026 / 中国大陆 / 剧情 / 张晓波 / 肖战 倪大红"
         },
         {
-          "id": "db_37191789",
-          "t": "嫁金钗",
+          "id": "db_36155994",
+          "t": "多喜一家人",
           "y": 2026,
           "d": "2026",
-          "r": 6.7,
-          "a": "#5ea8ff",
-          "b": "#0d1b2a",
+          "r": 0,
+          "a": "#ff8c42",
+          "b": "#2b1608",
           "ty": "剧集",
           "kind": "剧集",
           "rg": "大陆",
-          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2936594583.jpg",
+          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937033477.jpg",
           "backdrop": "",
-          "w": "2026 / 中国大陆 / 剧情 爱情 古装 / 杨龙 / 田曦薇 闫桉"
-        },
-        {
-          "id": "db_37296949",
-          "t": "蒸蒸日上",
-          "y": 2026,
-          "d": "2026",
-          "r": 7.8,
-          "a": "#ff6b8b",
-          "b": "#2b0f18",
-          "ty": "剧集",
-          "kind": "剧集",
-          "rg": "大陆",
-          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2936476679.jpg",
-          "backdrop": "",
-          "w": "2026 / 中国大陆 / 剧情 喜剧 / 姚婷婷 / 王皓 高叶"
+          "w": "2026 / 中国大陆 / 家庭 / 傅东育 赵小溪 / 梁冠华 蒋欣"
         }
       ]
     },
@@ -600,6 +600,21 @@
       "name": "日韩剧",
       "sub": "东亚精选热播",
       "items": [
+        {
+          "id": "db_34607563",
+          "t": "第二个信号",
+          "y": 2026,
+          "d": "2026",
+          "r": 9.3,
+          "a": "#ffd27a",
+          "b": "#29200b",
+          "ty": "剧集",
+          "kind": "剧集",
+          "rg": "日韩",
+          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937733355.jpg",
+          "backdrop": "",
+          "w": "2026 / 韩国 / 剧情 悬疑 犯罪 / 安泰镇 / 李帝勋 金惠秀"
+        },
         {
           "id": "db_37806882",
           "t": "我的有罪之人",
@@ -616,26 +631,11 @@
           "w": "2026 / 韩国 / 剧情 喜剧 爱情 / 朴丹熙 / 任时完 薛仁雅"
         },
         {
-          "id": "db_34607563",
-          "t": "第二个信号",
-          "y": 2026,
-          "d": "2026",
-          "r": 9.2,
-          "a": "#ffd27a",
-          "b": "#29200b",
-          "ty": "剧集",
-          "kind": "剧集",
-          "rg": "日韩",
-          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937733355.jpg",
-          "backdrop": "",
-          "w": "2026 / 韩国 / 剧情 悬疑 犯罪 / 安泰镇 / 李帝勋 金惠秀"
-        },
-        {
           "id": "db_37469806",
           "t": "天赋",
           "y": 2026,
           "d": "2026",
-          "r": 6.9,
+          "r": 6.6,
           "a": "#6ee7ff",
           "b": "#0b2026",
           "ty": "剧集",
@@ -691,21 +691,6 @@
           "w": "2026 / 韩国 / 喜剧 恐怖 奇幻 / 金多珉 / 李宰旭 高旻示"
         },
         {
-          "id": "db_37421514",
-          "t": "谎言",
-          "y": 2026,
-          "d": "2026",
-          "r": 7.2,
-          "a": "#b28cff",
-          "b": "#1b112e",
-          "ty": "剧集",
-          "kind": "剧集",
-          "rg": "日韩",
-          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2936426338.jpg",
-          "backdrop": "",
-          "w": "2026 / 韩国 / 剧情 爱情 悬疑 / 赵英民 / 柳演锡 徐玄振"
-        },
-        {
           "id": "db_37071110",
           "t": "再婚皇后",
           "y": 2026,
@@ -721,19 +706,19 @@
           "w": "2026 / 韩国 / 爱情 奇幻 古装 / 赵秀沅 / 申敏儿 朱智勋"
         },
         {
-          "id": "db_37172429",
-          "t": "罪蓝之路",
+          "id": "db_37421514",
+          "t": "谎言",
           "y": 2026,
           "d": "2026",
-          "r": 6.4,
-          "a": "#5ea8ff",
-          "b": "#0d1b2a",
+          "r": 7.2,
+          "a": "#b28cff",
+          "b": "#1b112e",
           "ty": "剧集",
           "kind": "剧集",
           "rg": "日韩",
-          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937233193.jpg",
+          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2936426338.jpg",
           "backdrop": "",
-          "w": "2026 / 韩国 / 剧情 悬疑 犯罪 / 韩俊熙 / 孙锡求 永山瑛太"
+          "w": "2026 / 韩国 / 剧情 爱情 悬疑 / 赵英民 / 柳演锡 徐玄振"
         },
         {
           "id": "db_37214286",
@@ -749,6 +734,21 @@
           "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2935403473.jpg",
           "backdrop": "",
           "w": "2026 / 韩国 / 剧情 喜剧 / 尹英彬 / 李浚赫 徐现宇"
+        },
+        {
+          "id": "db_37172429",
+          "t": "罪蓝之路",
+          "y": 2026,
+          "d": "2026",
+          "r": 6.4,
+          "a": "#5ea8ff",
+          "b": "#0d1b2a",
+          "ty": "剧集",
+          "kind": "剧集",
+          "rg": "日韩",
+          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937233193.jpg",
+          "backdrop": "",
+          "w": "2026 / 韩国 / 剧情 悬疑 犯罪 / 韩俊熙 / 孙锡求 永山瑛太"
         }
       ]
     },
@@ -856,20 +856,6 @@
           "w": "2026 / 日本 / 动画 / 笔坂明规 / 悠木碧 大冢刚央"
         },
         {
-          "id": "db_37923549",
-          "t": "FX战士久留美",
-          "y": 2026,
-          "d": "2026",
-          "r": 8,
-          "a": "#ff8c42",
-          "b": "#2b1608",
-          "ty": "剧集",
-          "kind": "动画",
-          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2935924656.jpg",
-          "backdrop": "",
-          "w": "2026 / 日本 / 动画 / 小川优树 / 铃木爱奈 濑户麻沙美"
-        },
-        {
           "id": "db_37352866",
           "t": "黑色五叶草 第二季",
           "y": 2026,
@@ -884,18 +870,32 @@
           "w": "2026 / 日本 / 动画 奇幻 冒险 / 种村绫隆 / 梶原岳人 岛崎信长"
         },
         {
-          "id": "db_37471475",
-          "t": "武动乾坤 第七季",
+          "id": "db_37923549",
+          "t": "FX战士久留美",
           "y": 2026,
           "d": "2026",
-          "r": 0,
-          "a": "#4ecdc4",
-          "b": "#0b2220",
+          "r": 8,
+          "a": "#ff8c42",
+          "b": "#2b1608",
           "ty": "剧集",
           "kind": "动画",
-          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937880318.jpg",
+          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2935924656.jpg",
           "backdrop": "",
-          "w": "2026 / 中国大陆 / 动作 动画 奇幻 冒险 / 顾振华 / 柯暮卿 翁媛"
+          "w": "2026 / 日本 / 动画 / 小川优树 / 铃木爱奈 濑户麻沙美"
+        },
+        {
+          "id": "db_37937084",
+          "t": "你好、我是受心上人所托来做恋爱药的魔女。",
+          "y": 2026,
+          "d": "2026",
+          "r": 7.3,
+          "a": "#7ae582",
+          "b": "#0d2412",
+          "ty": "剧集",
+          "kind": "动画",
+          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2935817685.jpg",
+          "backdrop": "",
+          "w": "2026 / 日本 / 爱情 动画 奇幻 / 草川启造 / 小松未可子 阿座上洋平"
         }
       ]
     },
@@ -1058,10 +1058,10 @@
     },
     {
       "id": "ed_mood_2",
-      "badge": "🌙 周三放映指南",
-      "title": "周三晚上的电子布洛芬：3 部看完心情变轻的片",
+      "badge": "🌙 周四放映指南",
+      "title": "周四晚上的电子布洛芬：3 部看完心情变轻的片",
       "sub": "零压力下饭与情绪充电",
-      "query": "适合周三晚上放松解压、节奏轻快、画面治愈的高分电影或剧集",
+      "query": "适合周四晚上放松解压、节奏轻快、画面治愈的高分电影或剧集",
       "accent": "#5ea8ff"
     },
     {
@@ -1085,9 +1085,9 @@
     },
     {
       "emoji": "🎬",
-      "label": "周三片单",
+      "label": "周四片单",
       "sub": "今日专属氛围",
-      "query": "适合周三看的氛围感强、口碑在线的电影",
+      "query": "适合周四看的氛围感强、口碑在线的电影",
       "bg": "linear-gradient(135deg,#1d2d44,#0b1320)",
       "hot": true,
       "slot": "any"
@@ -1095,7 +1095,7 @@
   ],
   "placeholders": [
     "像《悲惨世界》一样停不下来的反转悬疑",
-    "周三晚上的电子布洛芬轻喜剧",
+    "周四晚上的电子布洛芬轻喜剧",
     "近期豆瓣口碑爆棚、后劲极大的佳片",
     "除了《泥面人》，再来部冷门高分片"
   ]
