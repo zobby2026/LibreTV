@@ -1,7 +1,21 @@
 {
-  "updated_at": "2026-12-15T14:53:11.261Z",
+  "updated_at": "2026-12-16T09:04:24.399Z",
   "source": "douban",
   "hero": [
+    {
+      "id": "db_36011202",
+      "t": "复仇者联盟5",
+      "y": 2026,
+      "d": "2026",
+      "r": 0,
+      "a": "#5ea8ff",
+      "b": "#0d1b2a",
+      "ty": "电影",
+      "kind": "电影",
+      "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fm_ratio_poster%2Fpublic%2Fp2936595686.jpg",
+      "backdrop": "/api/img/w780/dWqNVcZ0NOK9MCNdI6qHTcuSzZ3.jpg",
+      "w": "2026 / 美国 / 动作 科幻 冒险 / 安东尼·罗素 乔·罗素 / 小罗伯特·唐尼 克里斯·埃文斯"
+    },
     {
       "id": "db_36778103",
       "t": "悲惨世界",
@@ -87,20 +101,6 @@
       "w": "2026 / 中国大陆 / 剧情 爱情 / 张裕笛 / 朱珞宁 周皓崎"
     },
     {
-      "id": "db_39049133",
-      "t": "王俊凯“当·潮汐漫溢”演唱会",
-      "y": 2026,
-      "d": "2026",
-      "r": 0,
-      "a": "#ff8c42",
-      "b": "#2b1608",
-      "ty": "电影",
-      "kind": "电影",
-      "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fm_ratio_poster%2Fpublic%2Fp2938103910.jpg",
-      "backdrop": "",
-      "w": "2026 / 中国大陆 / 纪录片 音乐 / 王俊凯"
-    },
-    {
       "id": "db_36618556",
       "t": "编个丈夫",
       "y": 2026,
@@ -115,6 +115,20 @@
       "w": "2026 / 美国 英国 / 剧情 爱情 奇幻 / 埃莉诺·威尔逊 亚历克斯·休斯顿·费希尔 / 奥利维娅·科尔曼 亚历山大·斯卡斯加德"
     },
     {
+      "id": "db_39049133",
+      "t": "王俊凯“当·潮汐漫溢”演唱会",
+      "y": 2026,
+      "d": "2026",
+      "r": 0,
+      "a": "#ff8c42",
+      "b": "#2b1608",
+      "ty": "电影",
+      "kind": "电影",
+      "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fm_ratio_poster%2Fpublic%2Fp2938103910.jpg",
+      "backdrop": "",
+      "w": "2026 / 中国大陆 / 纪录片 音乐 / 王俊凯"
+    },
+    {
       "id": "db_35496649",
       "t": "西游记之真假美猴王",
       "y": 2026,
@@ -126,21 +140,7 @@
       "kind": "电影",
       "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fm_ratio_poster%2Fpublic%2Fp2937946684.jpg",
       "backdrop": "/api/img/w780/7z32iiM5N7XsnQh8k6ywVXYBoEs.jpg",
-      "w": "2026 / 中国大陆 / 动画 奇幻 冒险 / 刘炜 周磊 高俊杰"
-    },
-    {
-      "id": "db_36915988",
-      "t": "饥饿游戏：收获日出",
-      "y": 2026,
-      "d": "2026",
-      "r": 6.3,
-      "a": "#ff6b8b",
-      "b": "#2b0f18",
-      "ty": "电影",
-      "kind": "电影",
-      "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fm_ratio_poster%2Fpublic%2Fp2937429510.jpg",
-      "backdrop": "/api/img/w780/aqFZcr2dxSZ2UwWSo1WC6C0rwDf.jpg",
-      "w": "2026 / 美国 / 动作 科幻 冒险 / 弗朗西斯·劳伦斯 / 约瑟夫·扎达 杰西·普莱蒙"
+      "w": "2026 / 中国大陆 / 动画 奇幻 冒险 / 刘炜 周磊 高俊杰 / 胡谦 翟巍"
     }
   ],
   "boards": [
@@ -149,6 +149,20 @@
       "name": "热门电影",
       "sub": "豆瓣实时热映",
       "items": [
+        {
+          "id": "db_36011202",
+          "t": "复仇者联盟5",
+          "y": 2026,
+          "d": "2026",
+          "r": 0,
+          "a": "#5ea8ff",
+          "b": "#0d1b2a",
+          "ty": "电影",
+          "kind": "电影",
+          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fm_ratio_poster%2Fpublic%2Fp2936595686.jpg",
+          "backdrop": "",
+          "w": "2026 / 美国 / 动作 科幻 冒险 / 安东尼·罗素 乔·罗素 / 小罗伯特·唐尼 克里斯·埃文斯"
+        },
         {
           "id": "db_36778103",
           "t": "悲惨世界",
@@ -234,20 +248,6 @@
           "w": "2026 / 中国大陆 / 剧情 爱情 / 张裕笛 / 朱珞宁 周皓崎"
         },
         {
-          "id": "db_39049133",
-          "t": "王俊凯“当·潮汐漫溢”演唱会",
-          "y": 2026,
-          "d": "2026",
-          "r": 0,
-          "a": "#ff8c42",
-          "b": "#2b1608",
-          "ty": "电影",
-          "kind": "电影",
-          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fm_ratio_poster%2Fpublic%2Fp2938103910.jpg",
-          "backdrop": "",
-          "w": "2026 / 中国大陆 / 纪录片 音乐 / 王俊凯"
-        },
-        {
           "id": "db_36618556",
           "t": "编个丈夫",
           "y": 2026,
@@ -262,6 +262,20 @@
           "w": "2026 / 美国 英国 / 剧情 爱情 奇幻 / 埃莉诺·威尔逊 亚历克斯·休斯顿·费希尔 / 奥利维娅·科尔曼 亚历山大·斯卡斯加德"
         },
         {
+          "id": "db_39049133",
+          "t": "王俊凯“当·潮汐漫溢”演唱会",
+          "y": 2026,
+          "d": "2026",
+          "r": 0,
+          "a": "#ff8c42",
+          "b": "#2b1608",
+          "ty": "电影",
+          "kind": "电影",
+          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fm_ratio_poster%2Fpublic%2Fp2938103910.jpg",
+          "backdrop": "",
+          "w": "2026 / 中国大陆 / 纪录片 音乐 / 王俊凯"
+        },
+        {
           "id": "db_35496649",
           "t": "西游记之真假美猴王",
           "y": 2026,
@@ -273,21 +287,7 @@
           "kind": "电影",
           "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fm_ratio_poster%2Fpublic%2Fp2937946684.jpg",
           "backdrop": "",
-          "w": "2026 / 中国大陆 / 动画 奇幻 冒险 / 刘炜 周磊 高俊杰"
-        },
-        {
-          "id": "db_36915988",
-          "t": "饥饿游戏：收获日出",
-          "y": 2026,
-          "d": "2026",
-          "r": 6.3,
-          "a": "#ff6b8b",
-          "b": "#2b0f18",
-          "ty": "电影",
-          "kind": "电影",
-          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fm_ratio_poster%2Fpublic%2Fp2937429510.jpg",
-          "backdrop": "",
-          "w": "2026 / 美国 / 动作 科幻 冒险 / 弗朗西斯·劳伦斯 / 约瑟夫·扎达 杰西·普莱蒙"
+          "w": "2026 / 中国大陆 / 动画 奇幻 冒险 / 刘炜 周磊 高俊杰 / 胡谦 翟巍"
         }
       ]
     },
@@ -311,20 +311,6 @@
           "w": "2026 / 中国大陆 / 剧情 古装 / 张黎 / 成毅 林更新"
         },
         {
-          "id": "db_37069655",
-          "t": "云初令",
-          "y": 2026,
-          "d": "2026",
-          "r": 0,
-          "a": "#7ae582",
-          "b": "#0d2412",
-          "ty": "剧集",
-          "kind": "剧集",
-          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2936060033.jpg",
-          "backdrop": "",
-          "w": "2026 / 中国大陆 / 古装 / 朱锐斌 / 虞书欣 张云龙"
-        },
-        {
           "id": "db_36449466",
           "t": "此刻的生活",
           "y": 2026,
@@ -337,6 +323,20 @@
           "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937989359.jpg",
           "backdrop": "",
           "w": "2026 / 中国大陆 / 剧情 / 胡坤 温若寒 于小忱 / 唐嫣 俞飞鸿"
+        },
+        {
+          "id": "db_37069655",
+          "t": "云初令",
+          "y": 2026,
+          "d": "2026",
+          "r": 0,
+          "a": "#7ae582",
+          "b": "#0d2412",
+          "ty": "剧集",
+          "kind": "剧集",
+          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2936060033.jpg",
+          "backdrop": "",
+          "w": "2026 / 中国大陆 / 古装 / 朱锐斌 / 虞书欣 张云龙"
         },
         {
           "id": "db_37463990",
@@ -385,7 +385,7 @@
           "t": "第二个信号",
           "y": 2026,
           "d": "2026",
-          "r": 9.3,
+          "r": 9.2,
           "a": "#ffd27a",
           "b": "#29200b",
           "ty": "剧集",
@@ -459,19 +459,19 @@
           "w": "2026 / 中国大陆 / 剧情 古装 / 张黎 / 成毅 林更新"
         },
         {
-          "id": "db_37069655",
-          "t": "云初令",
+          "id": "db_36449466",
+          "t": "此刻的生活",
           "y": 2026,
           "d": "2026",
           "r": 0,
-          "a": "#7ae582",
-          "b": "#0d2412",
+          "a": "#ff8c42",
+          "b": "#2b1608",
           "ty": "剧集",
           "kind": "剧集",
           "rg": "大陆",
-          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2936060033.jpg",
+          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937989359.jpg",
           "backdrop": "",
-          "w": "2026 / 中国大陆 / 古装 / 朱锐斌 / 虞书欣 张云龙"
+          "w": "2026 / 中国大陆 / 剧情 / 胡坤 温若寒 于小忱 / 唐嫣 俞飞鸿"
         },
         {
           "id": "db_36779981",
@@ -489,19 +489,19 @@
           "w": "2026 / 中国大陆 / 剧情 悬疑 犯罪 / 邢键钧 宁晓坡 / 许凯 刘奕铁"
         },
         {
-          "id": "db_36449466",
-          "t": "此刻的生活",
+          "id": "db_37069655",
+          "t": "云初令",
           "y": 2026,
           "d": "2026",
           "r": 0,
-          "a": "#ff8c42",
-          "b": "#2b1608",
+          "a": "#7ae582",
+          "b": "#0d2412",
           "ty": "剧集",
           "kind": "剧集",
           "rg": "大陆",
-          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937989359.jpg",
+          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2936060033.jpg",
           "backdrop": "",
-          "w": "2026 / 中国大陆 / 剧情 / 胡坤 温若寒 于小忱 / 唐嫣 俞飞鸿"
+          "w": "2026 / 中国大陆 / 古装 / 朱锐斌 / 虞书欣 张云龙"
         },
         {
           "id": "db_37463990",
@@ -635,7 +635,7 @@
           "t": "第二个信号",
           "y": 2026,
           "d": "2026",
-          "r": 9.3,
+          "r": 9.2,
           "a": "#ffd27a",
           "b": "#29200b",
           "ty": "剧集",
@@ -695,7 +695,7 @@
           "t": "天赋",
           "y": 2026,
           "d": "2026",
-          "r": 6.3,
+          "r": 6.4,
           "a": "#6ee7ff",
           "b": "#0b2026",
           "ty": "剧集",
@@ -814,20 +814,6 @@
           "w": "2026 / 日本 / 喜剧 爱情 动画 / 万球 / 永濑安奈 和泉风花"
         },
         {
-          "id": "db_37660601",
-          "t": "镇魂街 第五季",
-          "y": 2026,
-          "d": "2026",
-          "r": 0,
-          "a": "#ff6b8b",
-          "b": "#2b0f18",
-          "ty": "剧集",
-          "kind": "动画",
-          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937712487.jpg",
-          "backdrop": "",
-          "w": "2026 / 中国大陆 / 动作 动画 奇幻 / 尹嘉庚 / 郭盛 黎筱濛"
-        },
-        {
           "id": "db_37193332",
           "t": "学生会也有洞！",
           "y": 2026,
@@ -842,18 +828,18 @@
           "w": "2026 / 日本 / 喜剧 动画 / 龙轮直征 / 坂田将吾 白石晴香"
         },
         {
-          "id": "db_37352866",
-          "t": "黑色五叶草 第二季",
+          "id": "db_37660601",
+          "t": "镇魂街 第五季",
           "y": 2026,
           "d": "2026",
-          "r": 9,
-          "a": "#ffd27a",
-          "b": "#29200b",
+          "r": 0,
+          "a": "#ff6b8b",
+          "b": "#2b0f18",
           "ty": "剧集",
           "kind": "动画",
-          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2936199034.jpg",
+          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937712487.jpg",
           "backdrop": "",
-          "w": "2026 / 日本 / 动画 奇幻 冒险 / 种村绫隆 / 梶原岳人 岛崎信长"
+          "w": "2026 / 中国大陆 / 动作 动画 奇幻 / 尹嘉庚 / 郭盛 黎筱濛"
         },
         {
           "id": "db_37426245",
@@ -882,6 +868,20 @@
           "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2935924656.jpg",
           "backdrop": "",
           "w": "2026 / 日本 / 动画 / 小川优树 / 铃木爱奈 濑户麻沙美"
+        },
+        {
+          "id": "db_37352866",
+          "t": "黑色五叶草 第二季",
+          "y": 2026,
+          "d": "2026",
+          "r": 9,
+          "a": "#ffd27a",
+          "b": "#29200b",
+          "ty": "剧集",
+          "kind": "动画",
+          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2936199034.jpg",
+          "backdrop": "",
+          "w": "2026 / 日本 / 动画 奇幻 冒险 / 种村绫隆 / 梶原岳人 岛崎信长"
         },
         {
           "id": "db_37937084",
@@ -1051,23 +1051,23 @@
     {
       "id": "ed_hot_1",
       "badge": "🔥 豆瓣今日热议",
-      "title": "都在聊《悲惨世界》？这 3 部同气质佳作更上头",
+      "title": "都在聊《复仇者联盟5》？这 3 部同气质佳作更上头",
       "sub": "顺着今日热榜挖同款氛围",
-      "query": "像《悲惨世界》一样口碑出圈、剧情紧凑、值得一口气刷完的高分影视",
+      "query": "像《复仇者联盟5》一样口碑出圈、剧情紧凑、值得一口气刷完的高分影视",
       "accent": "#5ea8ff"
     },
     {
       "id": "ed_mood_2",
-      "badge": "🌙 周二放映指南",
-      "title": "周二晚上的电子布洛芬：3 部看完心情变轻的片",
+      "badge": "🌙 周三放映指南",
+      "title": "周三晚上的电子布洛芬：3 部看完心情变轻的片",
       "sub": "零压力下饭与情绪充电",
-      "query": "适合周二晚上放松解压、节奏轻快、画面治愈的高分电影或剧集",
+      "query": "适合周三晚上放松解压、节奏轻快、画面治愈的高分电影或剧集",
       "accent": "#5ea8ff"
     },
     {
       "id": "ed_gem_3",
       "badge": "🎞️ 策展人私藏",
-      "title": "除了《泥面人》，这 3 部冷门高分片后劲极大",
+      "title": "除了《悲惨世界》，这 3 部冷门高分片后劲极大",
       "sub": "评分 8.2+ 却少有人推",
       "query": "豆瓣8.2分以上冷门小众、摄影高级、看完后劲极大的私藏佳片",
       "accent": "#b28cff"
@@ -1077,26 +1077,26 @@
     {
       "emoji": "🔥",
       "label": "今日热议",
-      "sub": "同款《悲惨世界》",
-      "query": "类似《悲惨世界》的近期热门高分影视",
+      "sub": "同款《复仇者联盟5》",
+      "query": "类似《复仇者联盟5》的近期热门高分影视",
       "bg": "linear-gradient(135deg,#3b1d2a,#140a10)",
       "hot": true,
       "slot": "any"
     },
     {
       "emoji": "🎬",
-      "label": "周二片单",
+      "label": "周三片单",
       "sub": "今日专属氛围",
-      "query": "适合周二看的氛围感强、口碑在线的电影",
+      "query": "适合周三看的氛围感强、口碑在线的电影",
       "bg": "linear-gradient(135deg,#1d2d44,#0b1320)",
       "hot": true,
       "slot": "any"
     }
   ],
   "placeholders": [
-    "像《悲惨世界》一样停不下来的反转悬疑",
-    "周二晚上的电子布洛芬轻喜剧",
+    "像《复仇者联盟5》一样停不下来的反转悬疑",
+    "周三晚上的电子布洛芬轻喜剧",
     "近期豆瓣口碑爆棚、后劲极大的佳片",
-    "除了《泥面人》，再来部冷门高分片"
+    "除了《悲惨世界》，再来部冷门高分片"
   ]
 }
