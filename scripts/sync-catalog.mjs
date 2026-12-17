@@ -72,6 +72,77 @@ function hashIndex(seed, fallback = 0) {
   return h % PALETTE.length;
 }
 
+function hslToRgb(h, s, l) {
+  const sn = s / 100;
+  const ln = l / 100;
+  const c = (1 - Math.abs(2 * ln - 1)) * sn;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = ln - c / 2;
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  if (h < 60) { r = c; g = x; }
+  else if (h < 120) { r = x; g = c; }
+  else if (h < 180) { g = c; b = x; }
+  else if (h < 240) { g = x; b = c; }
+  else if (h < 300) { r = x; b = c; }
+  else { r = c; b = x; }
+  return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)];
+}
+
+function rgbToHsl(r, g, b) {
+  const rn = r / 255;
+  const gn = g / 255;
+  const bn = b / 255;
+  const max = Math.max(rn, gn, bn);
+  const min = Math.min(rn, gn, bn);
+  const d = max - min;
+  let h = 0;
+  const l = (max + min) / 2;
+  const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+  if (d !== 0) {
+    if (max === rn) h = ((gn - bn) / d) % 6;
+    else if (max === gn) h = (bn - rn) / d + 2;
+    else h = (rn - gn) / d + 4;
+    h *= 60;
+    if (h < 0) h += 360;
+  }
+  return [Math.round(h), Math.round(s * 100), Math.round(l * 100)];
+}
+
+function calibrateAccentColor(seedOrHex) {
+  const input = String(seedOrHex || '').trim();
+  let h = 0;
+  let s = 72;
+  let l = 64;
+  const m = /^#?([0-9a-f]{6})$/i.exec(input);
+  if (m) {
+    const r = parseInt(m[1].slice(0, 2), 16);
+    const g = parseInt(m[1].slice(2, 4), 16);
+    const b = parseInt(m[1].slice(4, 6), 16);
+    const [rh, rs, rl] = rgbToHsl(r, g, b);
+    h = rh;
+    s = Math.min(85, Math.max(60, rs || 72));
+    l = Math.min(72, Math.max(55, rl || 64));
+  } else {
+    let hash = 2166136261;
+    for (let i = 0; i < input.length; i += 1) {
+      hash ^= input.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    const u = hash >>> 0;
+    h = u % 360;
+    s = 60 + ((u >>> 8) % 26);
+    l = 55 + ((u >>> 16) % 18);
+  }
+  const [r, g, b] = hslToRgb(h, s, l);
+  const toHex = (n) => Math.min(255, Math.max(0, n)).toString(16).padStart(2, '0');
+  return {
+    accentColor: `#${toHex(r)}${toHex(g)}${toHex(b)}`,
+    accentRgb: `${r}, ${g}, ${b}`,
+  };
+}
+
 function toDoubanImgProxy(url) {
   if (!url) return '';
   return `/api/img?url=${encodeURIComponent(url.replace(/^http:\/\//i, 'https://'))}`;
@@ -92,7 +163,8 @@ async function fetchDoubanCollection(collection, count = 12) {
 }
 
 function formatDoubanItem(raw, meta, index) {
-  const [a, b] = PALETTE[hashIndex(raw.id || raw.title, index)];
+  const [rawA, b] = PALETTE[hashIndex(raw.id || raw.title, index)];
+  const { accentColor, accentRgb } = calibrateAccentColor(rawA);
   const year = Number(raw.year) || Number(String(raw.card_subtitle || '').match(/(19|20)\d{2}/)?.[0]) || 0;
   const coverUrl = raw.pic?.normal || raw.pic?.large || raw.cover?.url || '';
   const rating = Number((raw.rating?.value || 0).toFixed(1));
@@ -104,8 +176,10 @@ function formatDoubanItem(raw, meta, index) {
     y: year,
     d: year ? `${year}` : '',
     r: rating,
-    a,
+    a: accentColor,
     b,
+    accentColor,
+    accentRgb,
     ty: isTv ? '剧集' : '电影',
     kind: meta.kind || (isTv ? '剧集' : '电影'),
     rg: meta.rg,
@@ -149,7 +223,8 @@ async function enrichWithTmdbBackdrop(item) {
 
 function formatTmdbItem(item, index = 0, posterSize = 'w342') {
   const rawDate = item.release_date || item.first_air_date || '';
-  const [a, b] = PALETTE[(item.id || index) % PALETTE.length];
+  const [rawA, b] = PALETTE[(item.id || index) % PALETTE.length];
+  const { accentColor, accentRgb } = calibrateAccentColor(rawA);
   const isTv = item.media_type === 'tv' || Boolean(item.first_air_date && !item.release_date);
   return {
     id: item.id,
@@ -157,8 +232,10 @@ function formatTmdbItem(item, index = 0, posterSize = 'w342') {
     y: Number(rawDate.slice(0, 4)) || 0,
     d: rawDate ? rawDate.slice(0, 7).replace('-', '.') : '',
     r: Number((item.vote_average || 0).toFixed(1)),
-    a,
+    a: accentColor,
     b,
+    accentColor,
+    accentRgb,
     ty: isTv ? '剧集' : '电影',
     poster: item.poster_path ? `/api/img/${posterSize}${item.poster_path}` : '',
     backdrop: item.backdrop_path ? `/api/img/w780${item.backdrop_path}` : '',

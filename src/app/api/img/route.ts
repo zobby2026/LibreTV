@@ -1,18 +1,23 @@
 import { NextResponse } from 'next/server';
 import { withEdgeCache } from '@/lib/edge-cache';
+import { fetchUpstream } from '@/lib/fetch-utils';
+import { checkUpstreamAllowed } from '@/lib/ssrf';
 
 export const runtime = 'nodejs';
 
-const THIRTY_DAYS = 60 * 60 * 24 * 30;
-const DOUBAN_HOST_RE = /^img\d+\.doubanio\.com$/i;
+const THIRTY_DAYS = 2592000;
+const DOUBAN_HOST_RE = /\.doubanio\.com$/i;
 const TMDB_HOST_RE = /^image\.tmdb\.org$/i;
 const MOBILE_UA =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
 
 /**
  * GET /api/img?url=...
- * 专门反代公开影视海报（仅白名单 img*.doubanio.com 与 image.tmdb.org），
- * 写入 Cloudflare caches.default 边缘缓存 30 天，不要求登录态以便跨用户共享边缘缓存。
+ * 全能防盗链图片反代：
+ * - 兼容豆瓣图片（*.doubanio.com，自动附带 Referer: https://movie.douban.com/ 与移动端 UA）
+ * - 兼容 TMDB 图片（image.tmdb.org，禁用 original 原图降载为 w780）
+ * - 兼容外部采集站图床（自动补全 HTTPS 并校验 SSRF）
+ * - 写入 Cloudflare caches.default 边缘缓存 30 天（immutable）
  */
 export async function GET(req: Request) {
   const raw = new URL(req.url).searchParams.get('url')?.trim() || '';
@@ -23,14 +28,24 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: '图片地址不合法' }, { status: 400 });
   }
 
-  const isDouban = DOUBAN_HOST_RE.test(parsed.hostname);
-  const isTmdb = TMDB_HOST_RE.test(parsed.hostname);
-  if ((parsed.protocol !== 'https:' && parsed.protocol !== 'http:') || (!isDouban && !isTmdb)) {
-    return NextResponse.json({ error: '不支持的图片域名' }, { status: 400 });
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    return NextResponse.json({ error: '仅支持 http/https 图片' }, { status: 400 });
   }
 
-  // 强制升级为 HTTPS，避免上游明文重定向
+  const isDouban = DOUBAN_HOST_RE.test(parsed.hostname);
+  const isTmdb = TMDB_HOST_RE.test(parsed.hostname);
+
+  if (!isDouban && !isTmdb) {
+    const verdict = await checkUpstreamAllowed(parsed.href);
+    if (!verdict.ok) {
+      return NextResponse.json({ error: verdict.reason }, { status: 403 });
+    }
+  }
+
+  // 自动补全 HTTPS
+  const originalHref = parsed.href;
   parsed.protocol = 'https:';
+
   // 严禁加载 TMDB original 原图
   if (isTmdb && parsed.pathname.includes('/t/p/original/')) {
     parsed.pathname = parsed.pathname.replace('/t/p/original/', '/t/p/w780/');
@@ -41,18 +56,34 @@ export async function GET(req: Request) {
     const headers: Record<string, string> = {
       'User-Agent': MOBILE_UA,
       Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
+      Referer: isDouban ? 'https://movie.douban.com/' : `${parsed.origin}/`,
     };
-    if (isDouban) {
-      headers.Referer = 'https://movie.douban.com/';
+
+    let upstream: Response | null = null;
+    try {
+      upstream = await fetchUpstream(parsed.href, { timeoutMs: 8000, headers });
+    } catch {
+      upstream = null;
     }
-    const upstream = await fetch(parsed.href, { headers });
-    if (!upstream.ok) {
+
+    // 若外部采集站图床不支持 HTTPS，回退原 http:// 地址尝试
+    if ((!upstream || !upstream.ok) && !isDouban && !isTmdb && originalHref.startsWith('http://')) {
+      try {
+        upstream = await fetchUpstream(originalHref, { timeoutMs: 8000, headers });
+      } catch {
+        upstream = null;
+      }
+    }
+
+    if (!upstream || !upstream.ok) {
       return new NextResponse(null, { status: 404 });
     }
+
     const contentType = upstream.headers.get('content-type') || 'image/jpeg';
     if (!contentType.startsWith('image/')) {
       return new NextResponse(null, { status: 404 });
     }
+
     const bytes = await upstream.arrayBuffer();
     return new NextResponse(bytes, {
       status: 200,

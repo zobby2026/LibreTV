@@ -9,6 +9,8 @@ export interface CatalogItem {
   r: number;
   a: string;
   b: string;
+  accentColor?: string;
+  accentRgb?: string;
   ty: string;
   poster: string;
   backdrop?: string;

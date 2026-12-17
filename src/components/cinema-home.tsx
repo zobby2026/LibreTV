@@ -19,9 +19,11 @@ import {
   type CuratorNotes,
 } from '@/lib/curate-presets';
 import { useAuth } from './auth';
+import { calibrateAccentColor, toSiliconMovie, type SiliconHomePayload, type SiliconMovieItem } from '@/lib/silicon';
 import { BrandMark, BrandWordmark } from './brand-mark';
 import { CinemaImg } from './cinema-img';
 import { ContinueWatching } from './continue-watching';
+import { HeroCarousel } from './hero-carousel';
 import type { StageMovieStatus } from './curate-stage';
 import type { DirectSourceFailure } from './direct-search-panel';
 import type { FestivalMovieItem } from './festival-result';
@@ -72,16 +74,23 @@ type HitItem = FestivalMovieItem;
 const CATALOG_FLAT = flattenCatalog(catalog);
 const CATALOG_TITLE_SET = new Set(CATALOG_FLAT.flatMap((m) => [m.t, m.t.toLowerCase()]));
 
-function useIsDesktop(): boolean {
-  const [desktop, setDesktop] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia('(min-width: 1024px)');
-    const sync = () => setDesktop(mq.matches);
-    sync();
-    mq.addEventListener('change', sync);
-    return () => mq.removeEventListener('change', sync);
-  }, []);
-  return desktop;
+function siliconMovieToCatalogItem(m: SiliconMovieItem): CatalogItem {
+  return {
+    id: m.id,
+    t: m.title,
+    y: m.year,
+    d: m.date,
+    r: m.rating,
+    a: m.accentColor,
+    b: '#0d0f14',
+    ty: m.type,
+    poster: m.poster,
+    backdrop: m.backdrop || undefined,
+    w: m.overview,
+    ai: m.aiIntro,
+    accentColor: m.accentColor,
+    accentRgb: m.accentRgb,
+  };
 }
 
 function hashColor(seed: string): string {
@@ -171,13 +180,40 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
   const router = useRouter();
   const { user, verified, isAdmin, openLogin, logout } = useAuth();
   const { toast } = useToast();
-  const hero = catalog.hero || [];
-  const boards = catalog.boards || [];
+  const [hero, setHero] = useState<CatalogItem[]>(() => catalog.hero || []);
+  const [boards, setBoards] = useState(() => catalog.boards || []);
   const [tab, setTab] = useState<'home' | 'library' | 'live'>(initialTab);
   const [heroIdx, setHeroIdx] = useState(0);
   const [fullBoard, setFullBoard] = useState<(typeof boards)[number] | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const isDesktop = useIsDesktop();
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetch('/api/silicon/home')
+      .then((res) => (res.ok ? (res.json() as Promise<SiliconHomePayload>) : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        if (Array.isArray(data.hero) && data.hero.length > 0) {
+          setHero(data.hero.map(siliconMovieToCatalogItem));
+        }
+        if (Array.isArray(data.boards) && data.boards.length > 0) {
+          setBoards(
+            data.boards.map((b) => ({
+              id: b.id,
+              name: b.name,
+              sub: b.sub,
+              items: b.items.map(siliconMovieToCatalogItem),
+            }))
+          );
+        }
+      })
+      .catch(() => {
+        /* 离线或异常时保留内置 catalog.json */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [sourceOpen, setSourceOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [aiConfigOpen, setAiConfigOpen] = useState(false);
@@ -247,12 +283,24 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
   const updateSettings = useAppStore((s) => s.updateSettings);
   const liveCount = useAppStore((s) => s.liveEnvSources.length + s.liveSubscriptions.length);
 
+  const heroSlides = useMemo(() => hero.slice(0, 10).map(toSiliconMovie), [hero]);
+  const heroCount = heroSlides.length;
   const searchLead = results[0];
-  const accent = (searchOpen && (festivalAccent || searchLead?.a)) || hero[heroIdx]?.a || '#e86f51';
+  const rawAccent = (searchOpen && (festivalAccent || searchLead?.a)) || heroSlides[heroIdx]?.accentColor || '#e86f51';
+  const { accentColor: accent, accentRgb } = useMemo(() => {
+    if (!searchOpen && heroSlides[heroIdx]) {
+      return {
+        accentColor: heroSlides[heroIdx].accentColor,
+        accentRgb: heroSlides[heroIdx].accentRgb,
+      };
+    }
+    return calibrateAccentColor(rawAccent);
+  }, [heroIdx, heroSlides, rawAccent, searchOpen]);
 
   useEffect(() => {
     document.documentElement.style.setProperty('--a', accent);
-  }, [accent]);
+    document.documentElement.style.setProperty('--a-rgb', accentRgb);
+  }, [accent, accentRgb]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 36);
@@ -263,13 +311,13 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
 
   useEffect(() => {
     const id = window.setInterval(() => {
-      if (window.scrollY >= 60 || tab !== 'home' || searchOpen || !railRef.current || hero.length < 2) return;
+      if (window.scrollY >= 60 || tab !== 'home' || searchOpen || !railRef.current || heroCount < 2) return;
       const rail = railRef.current;
-      const next = (heroIdx + 1) % hero.length;
+      const next = (heroIdx + 1) % heroCount;
       rail.scrollTo({ left: next * rail.clientWidth, behavior: 'smooth' });
     }, 5000);
     return () => window.clearInterval(id);
-  }, [heroIdx, hero.length, searchOpen, tab]);
+  }, [heroIdx, heroCount, searchOpen, tab]);
 
   useEffect(() => {
     let sIdx = 0;
@@ -368,15 +416,15 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
     const rail = railRef.current;
     if (!rail) return;
     const i = Math.round(rail.scrollLeft / Math.max(rail.clientWidth, 1));
-    if (i !== heroIdx && hero[i]) {
+    if (i !== heroIdx && heroSlides[i]) {
       setHeroIdx(i);
     }
   };
 
   const scrollHeroTo = (idx: number) => {
     const rail = railRef.current;
-    if (!rail) return;
-    const target = ((idx % hero.length) + hero.length) % hero.length;
+    if (!rail || heroCount === 0) return;
+    const target = ((idx % heroCount) + heroCount) % heroCount;
     setHeroIdx(target);
     rail.scrollTo({ left: target * rail.clientWidth, behavior: 'smooth' });
   };
@@ -701,6 +749,7 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
 
   return (
     <div className="cinema-app relative min-h-screen pb-24 text-[#f3efe6] lg:pb-14">
+      <div id="glow" aria-hidden="true" />
       {/* 桌面端顶部导航栏：首页顶部时透明悬浮在海报上方，滚动后渐显深色毛玻璃 */}
       <header
         className={`fixed inset-x-0 top-0 z-30 hidden transition-all duration-300 lg:block ${
@@ -793,118 +842,24 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
         </div>
       </header>
 
-      {/* 首页顶部通栏海报直接延伸到页面最上方，无顶部色块与顶部进度条 */}
+      {/* 首页整屏双层海报轮播（HeroCarousel） */}
       {tab === 'home' && (
-        <section className="relative z-10 h-[calc(100svh-68px)] min-h-[540px] w-full overflow-hidden bg-[#08090b] lg:h-[580px] lg:min-h-[520px]">
-          {hero.length > 1 && (
-            <>
-              <button
-                type="button"
-                aria-label="上一部"
-                onClick={() => scrollHeroTo(heroIdx - 1)}
-                className="glass absolute left-6 top-1/2 z-30 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-lg text-white/80 backdrop-blur-md transition hover:bg-white/20 lg:flex"
-              >
-                ‹
-              </button>
-              <button
-                type="button"
-                aria-label="下一部"
-                onClick={() => scrollHeroTo(heroIdx + 1)}
-                className="glass absolute right-6 top-1/2 z-30 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-lg text-white/80 backdrop-blur-md transition hover:bg-white/20 lg:flex"
-              >
-                ›
-              </button>
-            </>
-          )}
-
-          <div
-            ref={railRef}
-            onScroll={onHeroScroll}
-            className="no-scrollbar flex h-full w-full snap-x snap-mandatory overflow-x-auto"
-          >
-            {hero.map((m, idx) => {
-              const nearHero =
-                idx === 0 ||
-                Math.abs(idx - heroIdx) <= 1 ||
-                (hero.length > 2 && Math.abs(idx - heroIdx) >= hero.length - 1);
-              const heroImgSrc = isDesktop
-                ? toHeroMedia(m.backdrop || m.poster)
-                : toListPoster(m.poster) || toHeroMedia(m.backdrop);
-              return (
-                <div
-                  key={m.id}
-                  className="relative flex h-full w-full flex-shrink-0 snap-center flex-col justify-end bg-[#08090b]"
-                  style={{ background: `linear-gradient(155deg, ${m.a}2a 0%, #08090b 65%)` }}
-                >
-                  {nearHero && heroImgSrc && (
-                    <CinemaImg
-                      src={heroImgSrc}
-                      fetchPriority={idx === 0 ? 'high' : undefined}
-                      loading={idx === 0 ? 'eager' : 'lazy'}
-                      decoding="async"
-                      className="pointer-events-none absolute inset-0 h-full w-full object-cover object-top opacity-80"
-                    />
-                  )}
-                  {/* 仅保留底部融入背景的暗角渐变，顶部保持海报自然延伸不加色块 */}
-                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#08090b] via-[#08090b]/40 to-transparent lg:bg-[linear-gradient(90deg,rgba(8,9,11,0.86)_0%,rgba(8,9,11,0.38)_52%,rgba(8,9,11,0.12)_100%),linear-gradient(0deg,#08090b_0%,rgba(8,9,11,0.22)_38%,transparent_68%)]" />
-                  <div className="relative z-10 mx-auto flex w-full max-w-7xl flex-col justify-end px-5 pb-[108px] lg:flex-row lg:items-end lg:justify-between lg:px-14 lg:pb-14">
-                    <div className="max-w-xl">
-                      <div className="rank-stroke -mb-6 select-none font-mono">{idx + 1}</div>
-                      <div className="mb-1.5 flex items-center gap-2 font-mono text-xs">
-                        <span className="rounded border border-white/10 bg-black/50 px-2 py-0.5 text-[#ffd27a]">★ {m.r}</span>
-                        <span className="text-white/70">{m.d} · {m.ty}</span>
-                      </div>
-                      <h1 className="mb-2 font-serif text-[34px] font-bold leading-tight tracking-tight lg:text-5xl">{m.t}</h1>
-                      <p className="mb-5 line-clamp-2 font-mono text-xs leading-relaxed text-[#f3efe6]/85 lg:text-sm">AI ▸ {m.ai || m.w}</p>
-                      <div className="flex items-center gap-2.5">
-                        <button type="button" onClick={() => void openDetail(m)} className="rounded-full px-5 py-2 text-xs font-medium text-[#08090b] active:scale-95 lg:text-sm" style={{ background: 'var(--a)' }}>
-                          ▶ 找片源
-                        </button>
-                        <button type="button" onClick={() => openQuick(m)} className="glass rounded-full px-4 py-2 text-xs text-white/90 hover:bg-white/15 lg:text-sm">
-                          ✦ 30 秒决策卡
-                        </button>
-                      </div>
-                    </div>
-                    {isDesktop && nearHero && m.poster && (
-                      <div className="relative z-10 hidden w-44 shrink-0 overflow-hidden rounded-2xl border border-white/15 shadow-2xl lg:block">
-                        <CinemaImg src={toListPoster(m.poster)} loading={idx === 0 ? 'eager' : 'lazy'} className="aspect-[2/3] w-full object-cover" />
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* 轮播小圆点进度：移动端位于搜索框正上方，桌面端位于海报底部居中 */}
-          {hero.length > 1 && (
-            <div className="absolute bottom-[68px] left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 lg:bottom-5">
-              {hero.map((m, idx) => {
-                const activeDot = idx === heroIdx;
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    aria-label={`切换到第 ${idx + 1} 部`}
-                    onClick={() => scrollHeroTo(idx)}
-                    className={`h-1.5 rounded-full transition-all duration-300 ${
-                      activeDot ? 'w-5' : 'w-1.5 bg-white/40 hover:bg-white/70'
-                    }`}
-                    style={activeDot ? { background: 'var(--a)' } : undefined}
-                  />
-                );
-              })}
-            </div>
-          )}
-
-          {/* 移动端悬浮极光搜索框（桌面端已在顶栏常驻） */}
-          {renderSearchBar({
+        <HeroCarousel
+          items={heroSlides}
+          activeIndex={heroIdx}
+          scrolled={scrolled}
+          railRef={railRef}
+          onScrollRail={onHeroScroll}
+          onSelectSlide={scrollHeroTo}
+          onPlay={(slide) => void openDetail(siliconMovieToCatalogItem(slide))}
+          onQuickCard={(slide) => openQuick(siliconMovieToCatalogItem(slide))}
+          searchSlot={renderSearchBar({
             formClassName: 'aur absolute bottom-3 left-4 right-4 z-30 shadow-2xl lg:hidden',
             innerClassName: 'flex items-center gap-1.5 rounded-[18.5px] bg-[#0d0f14] py-2 pl-3.5 pr-2',
             inputClassName: 'min-w-0 flex-1 bg-transparent text-sm text-[#f3efe6] placeholder:text-white/40 focus:outline-none',
             buttonClassName: 'rounded-xl px-2.5 py-1 text-[11px]',
           })}
-        </section>
+        />
       )}
 
       <div className={`relative z-10 mx-auto w-full max-w-7xl lg:px-6 ${tab === 'home' ? '' : 'lg:pt-16'}`}>
