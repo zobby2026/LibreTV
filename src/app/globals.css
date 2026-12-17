@@ -340,8 +340,10 @@ body {
 
 /* 移动端 AI 影展：胶片噪点、微尘、极光描边。下滑动画只用位移和透明度。 */
 :root {
-  --a: #e86f51;
-  --a-rgb: 232, 111, 81;
+  --a: #dba64a;
+  --a-rgb: 219, 166, 74;
+  --hero-a: #dba64a;
+  --hero-a-rgb: 219, 166, 74;
 }
 .cinema-app { background: #08090b; color: #f3efe6; }
 .cinema-app .font-serif { font-family: "Songti SC", "Noto Serif SC", Georgia, serif; }
@@ -366,21 +368,21 @@ body {
 .glass { background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .12); }
 #glow {
   position: fixed; top: 0; left: 0; right: 0; height: 42vh; z-index: 0; pointer-events: none;
-  background-color: var(--a);
-  opacity: .38;
+  background-color: var(--hero-a);
+  opacity: .30;
   transition: background-color 0.7s cubic-bezier(0.22, 1, 0.36, 1);
   -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);
   mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);
 }
 .rank-stroke {
   font-size: 130px; line-height: 1; font-weight: 800; color: transparent;
-  -webkit-text-stroke: 1.5px var(--a); opacity: .45;
+  -webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.28); opacity: .65;
 }
 @property --ang { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
 .aur {
   padding: 1.5px; border-radius: 20px;
-  background: conic-gradient(from var(--ang), var(--a), #6ee7ff, #b28cff, var(--a));
-  animation: aur-spin 6s linear infinite;
+  background: conic-gradient(from var(--ang), rgba(255,255,255,0.22), var(--a), rgba(255,255,255,0.14), rgba(255,255,255,0.22));
+  animation: aur-spin 8s linear infinite;
 }
 @keyframes aur-spin { to { --ang: 360deg; } }
 @media (hover: hover) {

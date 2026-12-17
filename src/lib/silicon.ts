@@ -45,6 +45,221 @@ export function buildYingxiaDetailsUrl(
  * - 默认走 Worker 中继 `${YINGXIA_TMDB_ENDPOINT}/v1/proxy/images.tmdb.org/t/p/w500/...`
  * - 同时返回 directUrl，方便中继不通时前端自动回退直连
  */
+export interface SiliconCastMember {
+  id: string;
+  name: string;
+  character: string;
+  profileProxy: string;
+  profileDirect: string;
+}
+
+export interface SiliconTrailerItem {
+  id: string;
+  name: string;
+  site: string;
+  key: string;
+  url: string;
+  type: string;
+}
+
+export interface SiliconMovieDetails {
+  id: string;
+  type: 'movie' | 'tv';
+  title: string;
+  tagline: string;
+  overview: string;
+  rating: number;
+  voteCount: number;
+  year: number;
+  releaseDate: string;
+  runtime: number;
+  genres: string[];
+  logo: string;
+  logoProxy: string;
+  logoDirect: string;
+  backdrop: string;
+  backdropProxy: string;
+  backdropDirect: string;
+  poster: string;
+  posterProxy: string;
+  posterDirect: string;
+  cast: SiliconCastMember[];
+  trailers: SiliconTrailerItem[];
+  source: 'yingxia-tmdb' | 'none';
+}
+
+function toTmdbImageUrl(raw: unknown, size: 'w185' | 'w500' | 'w780' = 'w500'): string {
+  if (typeof raw !== 'string') return '';
+  const s = raw.trim();
+  if (!s) return '';
+  if (/^https?:\/\//i.test(s) || s.startsWith('/v1/proxy/')) return s;
+  if (s.startsWith('/')) return `https://images.tmdb.org/t/p/${size}${s}`;
+  return '';
+}
+
+function toYoutubeTrailerUrl(site: string, key: string, rawUrl: string): string {
+  if (rawUrl && /^https?:\/\//i.test(rawUrl)) return rawUrl;
+  const siteLower = site.toLowerCase();
+  if (key && (siteLower.includes('youtube') || !siteLower)) {
+    return `https://www.youtube.com/watch?v=${encodeURIComponent(key)}`;
+  }
+  return '';
+}
+
+/**
+ * 归一化映匣 TMDBMatch.details() 返回的完整详情 JSON：
+ * 兼容扁平字段与 TMDB 原生嵌套字段（credits.cast / videos.results 等）
+ */
+export function normalizeSiliconDetails(
+  id: string | number,
+  type: 'movie' | 'tv',
+  raw: Record<string, unknown> | null | undefined
+): SiliconMovieDetails {
+  const obj = raw && typeof raw === 'object' ? raw : {};
+  const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+  const num = (v: unknown) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : 0;
+  };
+
+  const title = str(obj.title) || str(obj.name);
+  const tagline = str(obj.tagline);
+  const overview = str(obj.overview) || str(obj.summary) || str(obj.description);
+  const ratingRaw = obj.vote_average ?? obj.rating ?? obj.score;
+  const rating = Math.max(0, Math.min(10, Number(num(ratingRaw).toFixed(1))));
+  const voteCount = Math.max(0, Math.round(num(obj.vote_count ?? obj.voteCount)));
+
+  const releaseDate = str(obj.release_date) || str(obj.first_air_date) || str(obj.releaseDate);
+  const year = num(obj.year) || Number(releaseDate.slice(0, 4)) || 0;
+
+  let runtime = Math.round(num(obj.runtime ?? obj.duration));
+  if (!runtime && Array.isArray(obj.episode_run_time) && obj.episode_run_time.length > 0) {
+    runtime = Math.round(num(obj.episode_run_time[0]));
+  }
+
+  const genresRaw = Array.isArray(obj.genres) ? obj.genres : [];
+  const genres = genresRaw
+    .map((g) => (typeof g === 'string' ? g.trim() : str((g as Record<string, unknown>)?.name)))
+    .filter(Boolean)
+    .slice(0, 6);
+
+  const rawLogo = toTmdbImageUrl(obj.logo, 'w500');
+  const logoUrls = toMetadataProxyUrl(rawLogo);
+
+  const rawBackdrop = toTmdbImageUrl(obj.backdrop ?? obj.backdrop_path, 'w780');
+  const backdropUrls = toMetadataProxyUrl(rawBackdrop);
+
+  const rawPoster = toTmdbImageUrl(obj.poster ?? obj.poster_path, 'w500');
+  const posterUrls = toMetadataProxyUrl(rawPoster);
+
+  const creditsObj = obj.credits && typeof obj.credits === 'object' ? (obj.credits as Record<string, unknown>) : null;
+  const castRaw = Array.isArray(obj.cast)
+    ? obj.cast
+    : Array.isArray(obj.actors)
+      ? obj.actors
+      : Array.isArray(creditsObj?.cast)
+        ? (creditsObj?.cast as unknown[])
+        : [];
+
+  const cast: SiliconCastMember[] = castRaw
+    .map((entry, idx) => {
+      if (!entry || typeof entry !== 'object') return null;
+      const item = entry as Record<string, unknown>;
+      const name = str(item.name) || str(item.original_name);
+      if (!name) return null;
+      const character = str(item.character) || str(item.role) || str(item.job);
+      const profileRaw = toTmdbImageUrl(item.profile_path ?? item.profile ?? item.avatar ?? item.photo, 'w185');
+      const profileUrls = toMetadataProxyUrl(profileRaw);
+      return {
+        id: String(item.id ?? `${idx}-${name}`),
+        name,
+        character,
+        profileProxy: profileUrls.proxyUrl,
+        profileDirect: profileUrls.directUrl,
+      };
+    })
+    .filter((c): c is SiliconCastMember => c !== null)
+    .slice(0, 16);
+
+  const videosObj = obj.videos && typeof obj.videos === 'object' ? (obj.videos as Record<string, unknown>) : null;
+  const trailerRawList: unknown[] = Array.isArray(obj.trailers)
+    ? obj.trailers
+    : Array.isArray(obj.videos)
+      ? obj.videos
+      : Array.isArray(videosObj?.results)
+        ? (videosObj?.results as unknown[])
+        : obj.trailer
+          ? [obj.trailer]
+          : [];
+
+  const trailers: SiliconTrailerItem[] = trailerRawList
+    .map((entry, idx) => {
+      if (typeof entry === 'string') {
+        const cleanUrl = entry.trim();
+        if (!/^https?:\/\//i.test(cleanUrl)) return null;
+        return {
+          id: `trailer-${idx}`,
+          name: '官方预告片',
+          site: cleanUrl.includes('youtu') ? 'YouTube' : 'Video',
+          key: '',
+          url: cleanUrl,
+          type: 'Trailer',
+        };
+      }
+      if (!entry || typeof entry !== 'object') return null;
+      const item = entry as Record<string, unknown>;
+      const site = str(item.site);
+      const key = str(item.key);
+      const url = toYoutubeTrailerUrl(site, key, str(item.url));
+      if (!url) return null;
+      return {
+        id: String(item.id ?? key ?? `trailer-${idx}`),
+        name: str(item.name) || str(item.title) || '官方预告片',
+        site: site || (url.includes('youtu') ? 'YouTube' : 'Video'),
+        key,
+        url,
+        type: str(item.type) || 'Trailer',
+      };
+    })
+    .filter((t): t is SiliconTrailerItem => t !== null)
+    .sort((a, b) => {
+      const score = (t: SiliconTrailerItem) =>
+        (t.type.toLowerCase() === 'trailer' ? 2 : 0) + (t.site.toLowerCase().includes('youtube') ? 1 : 0);
+      return score(b) - score(a);
+    })
+    .slice(0, 6);
+
+  const hasData = Boolean(
+    title || overview || rawLogo || rating > 0 || cast.length > 0 || trailers.length > 0
+  );
+
+  return {
+    id: String(id),
+    type,
+    title,
+    tagline,
+    overview,
+    rating,
+    voteCount,
+    year,
+    releaseDate,
+    runtime,
+    genres,
+    logo: rawLogo,
+    logoProxy: logoUrls.proxyUrl,
+    logoDirect: logoUrls.directUrl,
+    backdrop: rawBackdrop,
+    backdropProxy: backdropUrls.proxyUrl,
+    backdropDirect: backdropUrls.directUrl,
+    poster: rawPoster,
+    posterProxy: posterUrls.proxyUrl,
+    posterDirect: posterUrls.directUrl,
+    cast,
+    trailers,
+    source: hasData ? 'yingxia-tmdb' : 'none',
+  };
+}
+
 export function toMetadataProxyUrl(rawUrl?: string): { proxyUrl: string; directUrl: string } {
   const clean = (rawUrl || '').trim();
   if (!clean) return { proxyUrl: '', directUrl: '' };

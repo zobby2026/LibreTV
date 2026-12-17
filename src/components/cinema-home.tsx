@@ -24,6 +24,7 @@ import { BrandMark, BrandWordmark } from './brand-mark';
 import { CinemaImg } from './cinema-img';
 import { ContinueWatching } from './continue-watching';
 import { HeroCarousel } from './hero-carousel';
+import { MovieDetailModal } from './movie-detail-modal';
 import type { StageMovieStatus } from './curate-stage';
 import type { DirectSourceFailure } from './direct-search-panel';
 import type { FestivalMovieItem } from './festival-result';
@@ -299,8 +300,8 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
   }, [heroIdx, heroSlides, rawAccent, searchOpen]);
 
   useEffect(() => {
-    document.documentElement.style.setProperty('--a', accent);
-    document.documentElement.style.setProperty('--a-rgb', accentRgb);
+    document.documentElement.style.setProperty('--hero-a', accent);
+    document.documentElement.style.setProperty('--hero-a-rgb', accentRgb);
   }, [accent, accentRgb]);
 
   useEffect(() => {
@@ -1246,52 +1247,16 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
         />
       )}
 
-      {/* 影片详情弹窗（手机全屏，桌面宽屏居中卡片） */}
+      {/* 映匣风格影片详情弹窗（Logo、评分、简介、演员、预告片、片源） */}
       {active && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-md lg:flex lg:items-center lg:justify-center lg:p-6" onClick={() => setActive(null)}>
-          <div className="mx-auto min-h-screen w-full max-w-2xl overflow-hidden bg-[#08090b] pb-12 lg:min-h-0 lg:max-h-[90vh] lg:overflow-y-auto lg:rounded-3xl lg:border lg:border-white/15 lg:pb-6" onClick={(e) => e.stopPropagation()}>
-            <div className="relative flex aspect-[16/9] w-full items-end overflow-hidden bg-black p-5" style={{ background: `linear-gradient(180deg, ${'a' in active ? active.a : '#222'}55, #08090b)` }}>
-              {('backdrop' in active ? active.backdrop : undefined) || active.poster ? (
-                <CinemaImg
-                  src={toHeroMedia(('backdrop' in active && active.backdrop) || active.poster)}
-                  loading="eager"
-                  decoding="async"
-                  className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-45"
-                />
-              ) : null}
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#08090b] via-[#08090b]/45 to-transparent" />
-              <button type="button" className="glass absolute left-4 top-4 z-10 rounded-full px-3 py-1 text-xs backdrop-blur-md hover:bg-white/20" onClick={() => setActive(null)}>‹ 返回</button>
-              <h2 className="relative z-10 font-serif text-2xl font-bold lg:text-3xl">{active.t}</h2>
-            </div>
-            <div className="p-5">
-              <div className="font-mono text-xs text-white/55">
-                {'d' in active && active.d ? `${active.d} 上映` : active.y ? `${active.y} 年` : '精选影片'}
-                {'r' in active && active.r ? <span className="ml-2 text-[#ffd27a]">★ {active.r}</span> : null}
-              </div>
-              <DecisionCard title={active.t} year={'y' in active ? active.y : undefined} overview={'w' in active ? active.w : ''} compact />
-              <div className="mt-5">
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="text-xs font-semibold text-white/80">可用片源</span>
-                  <span className="font-mono text-[10px] text-white/40">{hitsLoading ? '正在校验片源…' : `${hits.length} 条`}</span>
-                </div>
-                {!hitsLoading && hits.length === 0 && (
-                  <p className="text-xs text-white/45">没有找到可播放的片源。{isAdmin ? '请在设置 → 管理员控制台中勾选点播源。' : '请联系管理员检查点播源配置。'}</p>
-                )}
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {hits.slice(0, 8).map((hit) => (
-                    <button key={`${hit.sourceKey}-${hit.vodId}`} type="button" className="glass flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-xs transition hover:bg-white/12" onClick={() => play(hit)}>
-                      <span className="min-w-0 pr-2">
-                        <span className="block truncate font-medium">{hit.name}</span>
-                        <span className="text-white/45">{hit.sourceName}{hit.remarks ? ` · ${hit.remarks}` : ''}</span>
-                      </span>
-                      <span className="shrink-0 font-medium" style={{ color: 'var(--a)' }}>播放 ›</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+        <MovieDetailModal
+          movie={active}
+          hits={hits}
+          hitsLoading={hitsLoading}
+          isAdmin={isAdmin}
+          onClose={() => setActive(null)}
+          onPlay={play}
+        />
       )}
 
       {/* 30 秒决策卡快速预览 */}
