@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
-import { catalog, flattenCatalog, type CatalogItem } from '@/lib/catalog';
+import { catalog } from '@/lib/catalog';
 import { withEdgeCache } from '@/lib/edge-cache';
 import {
+  buildYingxiaCatalogUrl,
   calibrateAccentColor,
-  toSiliconImageProxy,
   toSiliconMovie,
   type SiliconBoard,
   type SiliconHomePayload,
@@ -12,89 +12,81 @@ import {
 
 export const runtime = 'nodejs';
 
-const SIX_HOURS = 6 * 60 * 60;
-const MOBILE_UA =
-  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
+// 按 Yingxia-Data-API.md §7 建议：catalog 缓存 10 分钟
+const TEN_MINUTES = 600;
+const UA = 'Yingxia-Web/1.0';
 
-const DOUBAN_BOARDS = [
-  { id: 'hot_movie', collection: 'movie_showing', name: '热门电影', sub: '豆瓣实时热映', ty: '电影' },
-  { id: 'hot_tv', collection: 'tv_hot', name: '热门剧集', sub: '豆瓣实时热播', ty: '剧集' },
-  { id: 'china', collection: 'tv_domestic', name: '华语热播', sub: '国产剧风向', ty: '剧集' },
-  { id: 'jpk', collection: 'tv_korean', name: '日韩剧', sub: '东亚精选热播', ty: '剧集' },
-  { id: 'anime', collection: 'tv_animation', name: '动画榜', sub: '高分新番热播', ty: '剧集' },
-  { id: 'weekly', collection: 'movie_weekly_best', name: '一周口碑榜', sub: '豆瓣每周精选', ty: '电影' },
+const YINGXIA_FEEDS = [
+  { id: 'featured', feed: 'featured', name: '今日精选', sub: '映匣推荐' },
+  { id: 'trending', feed: 'trending', name: '本周趋势', sub: '全球热榜' },
+  { id: 'nowPlaying', feed: 'nowPlaying', name: '正在热映', sub: '院线新片' },
+  { id: 'television', feed: 'television', name: '热门剧集', sub: '高热度追剧' },
+  { id: 'chinese', feed: 'chinese', name: '华语精选', sub: '国产与港台' },
+  { id: 'korean', feed: 'korean', name: '日韩剧', sub: '东亚热播' },
+  { id: 'animation', feed: 'animation', name: '热门动漫', sub: '高分新番' },
+  { id: 'topMovies', feed: 'topMovies', name: '高分电影', sub: '影史口碑' },
 ] as const;
 
-interface DoubanCollectionItem {
-  id?: string | number;
-  title?: string;
-  year?: string | number;
-  type?: string;
-  card_subtitle?: string;
-  info?: string;
-  recommend_comment?: string;
-  rating?: { value?: number };
-  pic?: { normal?: string; large?: string };
-  cover?: { url?: string };
+interface YingxiaCatalogItem {
+  id?: number | string;
+  mediaType?: string;
+  name?: string;
+  originalName?: string;
+  date?: string;
+  year?: number;
+  overview?: string;
+  poster?: string;
+  backdrop?: string;
+  rating?: number;
 }
 
-function buildCatalogLookup(): Map<string, CatalogItem> {
-  const map = new Map<string, CatalogItem>();
-  for (const item of flattenCatalog(catalog)) {
-    if (!map.has(item.t)) map.set(item.t, item);
-  }
-  return map;
+function mapCatalogItem(raw: YingxiaCatalogItem, idx: number): SiliconMovieItem | null {
+  const id = raw.id;
+  const title = String(raw.name || raw.originalName || '').trim();
+  if (!id || !title) return null;
+
+  const isTv = String(raw.mediaType || '').toLowerCase() === 'tv';
+  const year = Number(raw.year) || Number(String(raw.date || '').slice(0, 4)) || 0;
+  const rating = Number((Number(raw.rating) || 0).toFixed(1));
+  const overview = String(raw.overview || '').trim();
+  const calibrated = calibrateAccentColor(`${id}-${title}-${idx}`);
+
+  return {
+    id,
+    title,
+    originalName: raw.originalName || undefined,
+    year,
+    date: String(raw.date || (year ? String(year) : '')),
+    rating,
+    type: isTv ? '剧集' : '电影',
+    poster: raw.poster || '',
+    backdrop: raw.backdrop || '',
+    overview: overview || '暂无简介',
+    aiIntro: overview ? overview.slice(0, 68) : '精选高分影视',
+    accentColor: calibrated.accentColor,
+    accentRgb: calibrated.accentRgb,
+  };
 }
 
-async function fetchDoubanBoard(
-  spec: (typeof DOUBAN_BOARDS)[number],
-  lookup: Map<string, CatalogItem>
-): Promise<SiliconBoard | null> {
-  const url = `https://m.douban.com/rexxar/api/v2/subject_collection/${spec.collection}/items?start=0&count=12`;
+async function fetchYingxiaBoard(spec: (typeof YINGXIA_FEEDS)[number]): Promise<SiliconBoard | null> {
+  const url = buildYingxiaCatalogUrl(spec.feed, 1, 'zh-CN');
   const res = await fetch(url, {
     headers: {
-      'User-Agent': MOBILE_UA,
-      Referer: 'https://m.douban.com/',
+      'User-Agent': UA,
       Accept: 'application/json',
     },
-    signal: AbortSignal.timeout(4500),
+    signal: AbortSignal.timeout(5000),
   });
   if (!res.ok) return null;
 
-  const data = (await res.json()) as { subject_collection_items?: DoubanCollectionItem[] };
-  const rawItems = Array.isArray(data.subject_collection_items) ? data.subject_collection_items : [];
-  if (rawItems.length === 0) return null;
+  const data = (await res.json()) as { items?: YingxiaCatalogItem[] };
+  const rawItems = Array.isArray(data.items) ? data.items : [];
+  const items = rawItems
+    .slice(0, 12)
+    .map((item, idx) => mapCatalogItem(item, idx))
+    .filter((i): i is SiliconMovieItem => i !== null);
 
-  const items: SiliconMovieItem[] = rawItems.slice(0, 10).map((raw, idx) => {
-    const title = String(raw.title || '未知片名').trim();
-    const matched = lookup.get(title);
-    const year =
-      Number(raw.year) ||
-      Number(String(raw.card_subtitle || '').match(/(19|20)\d{2}/)?.[0]) ||
-      matched?.y ||
-      0;
-    const coverUrl = raw.pic?.normal || raw.pic?.large || raw.cover?.url || '';
-    const rating = Number((raw.rating?.value || matched?.r || 0).toFixed(1));
-    const subtitle = String(raw.recommend_comment || raw.card_subtitle || raw.info || '').trim();
-    const overview = (subtitle || matched?.w || '暂无简介').slice(0, 80);
-    const isTv = raw.type === 'tv' || spec.ty === '剧集';
-    const calibrated = calibrateAccentColor(matched?.a || `${raw.id || title}-${idx}`);
-
-    return {
-      id: `db_${raw.id || idx}`,
-      title,
-      year,
-      date: matched?.d || (year ? String(year) : ''),
-      rating,
-      type: isTv ? '剧集' : '电影',
-      poster: coverUrl ? toSiliconImageProxy(coverUrl) : toSiliconImageProxy(matched?.poster),
-      backdrop: matched?.backdrop ? toSiliconImageProxy(matched.backdrop) : '',
-      overview,
-      aiIntro: matched?.ai || overview,
-      accentColor: calibrated.accentColor,
-      accentRgb: calibrated.accentRgb,
-    };
-  });
+  if (items.length === 0) return null;
 
   return {
     id: spec.id,
@@ -120,46 +112,31 @@ function buildFallbackHome(): SiliconHomePayload {
 
 export async function GET(req: Request) {
   const cacheReq = new Request(req.url, { method: 'GET' });
-  return withEdgeCache(cacheReq, SIX_HOURS, async () => {
-    const lookup = buildCatalogLookup();
-    const settled = await Promise.allSettled(
-      DOUBAN_BOARDS.map((spec) => fetchDoubanBoard(spec, lookup))
-    );
-
+  return withEdgeCache(cacheReq, TEN_MINUTES, async () => {
+    const settled = await Promise.allSettled(YINGXIA_FEEDS.map((spec) => fetchYingxiaBoard(spec)));
     const boards = settled
       .map((r) => (r.status === 'fulfilled' ? r.value : null))
       .filter((b): b is SiliconBoard => b !== null && b.items.length > 0);
 
-    if (boards.length < 2) {
+    if (boards.length === 0) {
       return NextResponse.json(buildFallbackHome(), {
-        headers: { 'Cache-Control': `public, max-age=${SIX_HOURS}` },
+        headers: { 'Cache-Control': `public, max-age=${TEN_MINUTES}` },
       });
     }
 
-    const seen = new Set<string>();
-    const hero: SiliconMovieItem[] = [];
-    const primaryOrder = ['hot_movie', 'weekly', 'hot_tv'];
-    for (const id of primaryOrder) {
-      const board = boards.find((b) => b.id === id);
-      if (!board) continue;
-      for (const item of board.items) {
-        if (seen.has(item.title)) continue;
-        seen.add(item.title);
-        hero.push(item);
-        if (hero.length >= 10) break;
-      }
-      if (hero.length >= 10) break;
-    }
+    const featuredBoard = boards.find((b) => b.id === 'featured') || boards.find((b) => b.id === 'trending') || boards[0];
+    const hero = featuredBoard.items.slice(0, 10);
+    const displayBoards = boards.filter((b) => b.id !== 'featured');
 
     const payload: SiliconHomePayload = {
       updated_at: new Date().toISOString(),
-      source: 'douban',
+      source: 'yingxia',
       hero: hero.length > 0 ? hero : buildFallbackHome().hero,
-      boards,
+      boards: displayBoards.length > 0 ? displayBoards : boards,
     };
 
     return NextResponse.json(payload, {
-      headers: { 'Cache-Control': `public, max-age=${SIX_HOURS}` },
+      headers: { 'Cache-Control': `public, max-age=${TEN_MINUTES}` },
     });
   });
 }

@@ -53,10 +53,9 @@ export function fetchSiliconDetailsCached(
 }
 
 /**
- * 复用艺术字标题组件（MetadataProxy 三级回退）：
- * 1. 默认走 Worker 中继 /v1/proxy/images.tmdb.org/t/p/w500/...
- * 2. 若 Workers 中继不通，自动回退直连 https://images.tmdb.org/...
- * 3. 若图片加载失败或无 logo，回退到纯文本标题
+ * 按 Yingxia-Data-API.md §1.3 实现片名艺术字 Logo 组件：
+ * - 定高不定宽（object-fit: contain，透明底），保证宽/方 logo 都不裁切变形
+ * - 三级回退：Worker 中继 (/v1/proxy/...) -> 直连 (images.tmdb.org) -> 纯文本标题
  */
 export function TitleLogo({
   id,
@@ -116,13 +115,13 @@ export function TitleLogo({
 
   const textClass =
     size === 'hero'
-      ? 'mb-2 font-serif text-[34px] font-bold leading-tight tracking-tight text-[#f3efe6] lg:text-5xl'
-      : 'font-serif text-2xl font-bold leading-tight text-[#f3efe6] lg:text-3xl';
+      ? 'mb-2 line-clamp-2 font-serif text-[34px] font-semibold leading-tight tracking-tight text-[#f3efe6] lg:text-[42px]'
+      : 'line-clamp-2 font-serif text-2xl font-semibold leading-tight text-[#f3efe6] lg:text-3xl';
 
   const imgClass =
     size === 'hero'
-      ? 'max-h-14 w-auto max-w-[82%] object-contain object-left drop-shadow-[0_6px_18px_rgba(0,0,0,0.65)] lg:max-h-20'
-      : 'max-h-12 w-auto max-w-[78%] object-contain object-left drop-shadow-[0_4px_14px_rgba(0,0,0,0.65)] lg:max-h-16';
+      ? 'block h-[84px] w-auto max-w-[min(82vw,440px)] bg-transparent object-contain object-left drop-shadow-[0_6px_18px_rgba(0,0,0,0.65)] lg:h-[116px]'
+      : 'block h-[64px] w-auto max-w-[min(76vw,340px)] bg-transparent object-contain object-left drop-shadow-[0_4px_14px_rgba(0,0,0,0.65)] lg:h-[88px]';
 
   if (!activeSrc || stage === 'text') {
     return size === 'hero' ? <h1 className={textClass}>{title}</h1> : <h2 className={textClass}>{title}</h2>;
@@ -135,6 +134,7 @@ export function TitleLogo({
       alt={title}
       fetchPriority={fetchPriority}
       decoding="async"
+      referrerPolicy="no-referrer"
       className={imgClass}
       onError={() => {
         setStage((prev) => {

@@ -3,288 +3,20 @@ import type { CatalogItem } from './catalog';
 export interface SiliconMovieItem {
   id: string | number;
   title: string;
+  originalName?: string;
   year: number;
   date: string;
   rating: number;
   type: string;
   poster: string;
   backdrop?: string;
+  heroPoster?: string;
+  logo?: string;
   overview: string;
   aiIntro: string;
   accentColor: string;
   accentRgb: string;
-  logo?: string;
-}
-
-export const YINGXIA_TMDB_ENDPOINT = 'https://yingxia-tmdb.getmegaportal.com';
-
-export function inferSiliconMediaType(type?: string): 'movie' | 'tv' {
-  const t = (type || '').toLowerCase();
-  if (t.includes('剧') || t.includes('tv') || t.includes('动画') || t.includes('番') || t.includes('综艺')) {
-    return 'tv';
-  }
-  return 'movie';
-}
-
-export function buildYingxiaDetailsUrl(
-  type: 'movie' | 'tv',
-  id: string | number,
-  language = 'zh-CN'
-): string {
-  const params = new URLSearchParams({
-    type,
-    id: String(id),
-    language,
-    v: '5',
-  });
-  return `${YINGXIA_TMDB_ENDPOINT}/v1/details?${params.toString()}`;
-}
-
-/**
- * MetadataProxy 图片中继映射：
- * - 默认走 Worker 中继 `${YINGXIA_TMDB_ENDPOINT}/v1/proxy/images.tmdb.org/t/p/w500/...`
- * - 同时返回 directUrl，方便中继不通时前端自动回退直连
- */
-export interface SiliconCastMember {
-  id: string;
-  name: string;
-  character: string;
-  profileProxy: string;
-  profileDirect: string;
-}
-
-export interface SiliconTrailerItem {
-  id: string;
-  name: string;
-  site: string;
-  key: string;
-  url: string;
-  type: string;
-}
-
-export interface SiliconMovieDetails {
-  id: string;
-  type: 'movie' | 'tv';
-  title: string;
-  tagline: string;
-  overview: string;
-  rating: number;
-  voteCount: number;
-  year: number;
-  releaseDate: string;
-  runtime: number;
-  genres: string[];
-  logo: string;
-  logoProxy: string;
-  logoDirect: string;
-  backdrop: string;
-  backdropProxy: string;
-  backdropDirect: string;
-  poster: string;
-  posterProxy: string;
-  posterDirect: string;
-  cast: SiliconCastMember[];
-  trailers: SiliconTrailerItem[];
-  source: 'yingxia-tmdb' | 'none';
-}
-
-function toTmdbImageUrl(raw: unknown, size: 'w185' | 'w500' | 'w780' = 'w500'): string {
-  if (typeof raw !== 'string') return '';
-  const s = raw.trim();
-  if (!s) return '';
-  if (/^https?:\/\//i.test(s) || s.startsWith('/v1/proxy/')) return s;
-  if (s.startsWith('/')) return `https://images.tmdb.org/t/p/${size}${s}`;
-  return '';
-}
-
-function toYoutubeTrailerUrl(site: string, key: string, rawUrl: string): string {
-  if (rawUrl && /^https?:\/\//i.test(rawUrl)) return rawUrl;
-  const siteLower = site.toLowerCase();
-  if (key && (siteLower.includes('youtube') || !siteLower)) {
-    return `https://www.youtube.com/watch?v=${encodeURIComponent(key)}`;
-  }
-  return '';
-}
-
-/**
- * 归一化映匣 TMDBMatch.details() 返回的完整详情 JSON：
- * 兼容扁平字段与 TMDB 原生嵌套字段（credits.cast / videos.results 等）
- */
-export function normalizeSiliconDetails(
-  id: string | number,
-  type: 'movie' | 'tv',
-  raw: Record<string, unknown> | null | undefined
-): SiliconMovieDetails {
-  const obj = raw && typeof raw === 'object' ? raw : {};
-  const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
-  const num = (v: unknown) => {
-    const n = Number(v);
-    return Number.isFinite(n) ? n : 0;
-  };
-
-  const title = str(obj.title) || str(obj.name);
-  const tagline = str(obj.tagline);
-  const overview = str(obj.overview) || str(obj.summary) || str(obj.description);
-  const ratingRaw = obj.vote_average ?? obj.rating ?? obj.score;
-  const rating = Math.max(0, Math.min(10, Number(num(ratingRaw).toFixed(1))));
-  const voteCount = Math.max(0, Math.round(num(obj.vote_count ?? obj.voteCount)));
-
-  const releaseDate = str(obj.release_date) || str(obj.first_air_date) || str(obj.releaseDate);
-  const year = num(obj.year) || Number(releaseDate.slice(0, 4)) || 0;
-
-  let runtime = Math.round(num(obj.runtime ?? obj.duration));
-  if (!runtime && Array.isArray(obj.episode_run_time) && obj.episode_run_time.length > 0) {
-    runtime = Math.round(num(obj.episode_run_time[0]));
-  }
-
-  const genresRaw = Array.isArray(obj.genres) ? obj.genres : [];
-  const genres = genresRaw
-    .map((g) => (typeof g === 'string' ? g.trim() : str((g as Record<string, unknown>)?.name)))
-    .filter(Boolean)
-    .slice(0, 6);
-
-  const rawLogo = toTmdbImageUrl(obj.logo, 'w500');
-  const logoUrls = toMetadataProxyUrl(rawLogo);
-
-  const rawBackdrop = toTmdbImageUrl(obj.backdrop ?? obj.backdrop_path, 'w780');
-  const backdropUrls = toMetadataProxyUrl(rawBackdrop);
-
-  const rawPoster = toTmdbImageUrl(obj.poster ?? obj.poster_path, 'w500');
-  const posterUrls = toMetadataProxyUrl(rawPoster);
-
-  const creditsObj = obj.credits && typeof obj.credits === 'object' ? (obj.credits as Record<string, unknown>) : null;
-  const castRaw = Array.isArray(obj.cast)
-    ? obj.cast
-    : Array.isArray(obj.actors)
-      ? obj.actors
-      : Array.isArray(creditsObj?.cast)
-        ? (creditsObj?.cast as unknown[])
-        : [];
-
-  const cast: SiliconCastMember[] = castRaw
-    .map((entry, idx) => {
-      if (!entry || typeof entry !== 'object') return null;
-      const item = entry as Record<string, unknown>;
-      const name = str(item.name) || str(item.original_name);
-      if (!name) return null;
-      const character = str(item.character) || str(item.role) || str(item.job);
-      const profileRaw = toTmdbImageUrl(item.profile_path ?? item.profile ?? item.avatar ?? item.photo, 'w185');
-      const profileUrls = toMetadataProxyUrl(profileRaw);
-      return {
-        id: String(item.id ?? `${idx}-${name}`),
-        name,
-        character,
-        profileProxy: profileUrls.proxyUrl,
-        profileDirect: profileUrls.directUrl,
-      };
-    })
-    .filter((c): c is SiliconCastMember => c !== null)
-    .slice(0, 16);
-
-  const videosObj = obj.videos && typeof obj.videos === 'object' ? (obj.videos as Record<string, unknown>) : null;
-  const trailerRawList: unknown[] = Array.isArray(obj.trailers)
-    ? obj.trailers
-    : Array.isArray(obj.videos)
-      ? obj.videos
-      : Array.isArray(videosObj?.results)
-        ? (videosObj?.results as unknown[])
-        : obj.trailer
-          ? [obj.trailer]
-          : [];
-
-  const trailers: SiliconTrailerItem[] = trailerRawList
-    .map((entry, idx) => {
-      if (typeof entry === 'string') {
-        const cleanUrl = entry.trim();
-        if (!/^https?:\/\//i.test(cleanUrl)) return null;
-        return {
-          id: `trailer-${idx}`,
-          name: '官方预告片',
-          site: cleanUrl.includes('youtu') ? 'YouTube' : 'Video',
-          key: '',
-          url: cleanUrl,
-          type: 'Trailer',
-        };
-      }
-      if (!entry || typeof entry !== 'object') return null;
-      const item = entry as Record<string, unknown>;
-      const site = str(item.site);
-      const key = str(item.key);
-      const url = toYoutubeTrailerUrl(site, key, str(item.url));
-      if (!url) return null;
-      return {
-        id: String(item.id ?? key ?? `trailer-${idx}`),
-        name: str(item.name) || str(item.title) || '官方预告片',
-        site: site || (url.includes('youtu') ? 'YouTube' : 'Video'),
-        key,
-        url,
-        type: str(item.type) || 'Trailer',
-      };
-    })
-    .filter((t): t is SiliconTrailerItem => t !== null)
-    .sort((a, b) => {
-      const score = (t: SiliconTrailerItem) =>
-        (t.type.toLowerCase() === 'trailer' ? 2 : 0) + (t.site.toLowerCase().includes('youtube') ? 1 : 0);
-      return score(b) - score(a);
-    })
-    .slice(0, 6);
-
-  const hasData = Boolean(
-    title || overview || rawLogo || rating > 0 || cast.length > 0 || trailers.length > 0
-  );
-
-  return {
-    id: String(id),
-    type,
-    title,
-    tagline,
-    overview,
-    rating,
-    voteCount,
-    year,
-    releaseDate,
-    runtime,
-    genres,
-    logo: rawLogo,
-    logoProxy: logoUrls.proxyUrl,
-    logoDirect: logoUrls.directUrl,
-    backdrop: rawBackdrop,
-    backdropProxy: backdropUrls.proxyUrl,
-    backdropDirect: backdropUrls.directUrl,
-    poster: rawPoster,
-    posterProxy: posterUrls.proxyUrl,
-    posterDirect: posterUrls.directUrl,
-    cast,
-    trailers,
-    source: hasData ? 'yingxia-tmdb' : 'none',
-  };
-}
-
-export function toMetadataProxyUrl(rawUrl?: string): { proxyUrl: string; directUrl: string } {
-  const clean = (rawUrl || '').trim();
-  if (!clean) return { proxyUrl: '', directUrl: '' };
-
-  if (clean.startsWith('/v1/proxy/')) {
-    const rest = clean.slice('/v1/proxy/'.length);
-    return {
-      proxyUrl: `${YINGXIA_TMDB_ENDPOINT}${clean}`,
-      directUrl: `https://${rest}`,
-    };
-  }
-
-  try {
-    const parsed = new URL(clean);
-    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-      parsed.protocol = 'https:';
-      const directUrl = parsed.toString();
-      const proxyUrl = `${YINGXIA_TMDB_ENDPOINT}/v1/proxy/${parsed.host}${parsed.pathname}${parsed.search}`;
-      return { proxyUrl, directUrl };
-    }
-  } catch {
-    /* 非标准 URL 原样返回 */
-  }
-
-  return { proxyUrl: clean, directUrl: clean };
+  ratings?: SiliconRatings;
 }
 
 export interface SiliconBoard {
@@ -296,7 +28,7 @@ export interface SiliconBoard {
 
 export interface SiliconHomePayload {
   updated_at: string;
-  source: 'douban' | 'catalog';
+  source: 'yingxia' | 'douban' | 'catalog';
   hero: SiliconMovieItem[];
   boards: SiliconBoard[];
 }
@@ -328,6 +60,371 @@ export interface SiliconSearchItem {
   }[];
   accentColor: string;
   accentRgb: string;
+}
+
+export interface SiliconRatings {
+  douban?: { rating: number; votes?: number };
+  bangumi?: { rating: number; votes?: number };
+  imdb?: { rating: number; votes?: number };
+  trakt?: { rating: number; votes?: number };
+  letterboxd?: { rating: number; votes?: number };
+  metascore?: number;
+  rottenTomatoes?: {
+    critics?: number;
+    criticsState?: string;
+    audience?: number;
+    audienceState?: string;
+  };
+}
+
+export interface SiliconCastMember {
+  id: string;
+  name: string;
+  role: string;
+  profileProxy: string;
+  profileDirect: string;
+}
+
+export interface SiliconStudio {
+  id: string;
+  kind: string;
+  name: string;
+  logoProxy: string;
+  logoDirect: string;
+}
+
+export interface SiliconTrailerRef {
+  site: string;
+  key: string;
+}
+
+export interface SiliconMovieDetails {
+  id: string;
+  type: 'movie' | 'tv';
+  imdbID: string;
+  title: string;
+  originalName: string;
+  otherNames: string[];
+  tagline: string;
+  overview: string;
+  rating: number;
+  voteCount: number;
+  year: number;
+  releaseDate: string;
+  runtime: number;
+  genres: string[];
+  countries: string[];
+  status: string;
+  logo: string;
+  logoProxy: string;
+  logoDirect: string;
+  heroPoster: string;
+  heroPosterProxy: string;
+  heroPosterDirect: string;
+  backdrop: string;
+  backdropProxy: string;
+  backdropDirect: string;
+  poster: string;
+  posterProxy: string;
+  posterDirect: string;
+  stills: { proxyUrl: string; directUrl: string }[];
+  trailer: SiliconTrailerRef | null;
+  cast: SiliconCastMember[];
+  crew: SiliconCastMember[];
+  studios: SiliconStudio[];
+  ratings: SiliconRatings;
+  link: string;
+  source: 'yingxia-tmdb' | 'none';
+}
+
+export const YINGXIA_TMDB_ENDPOINT = 'https://yingxia-tmdb.getmegaportal.com';
+
+export function inferSiliconMediaType(type?: string): 'movie' | 'tv' {
+  const t = (type || '').toLowerCase();
+  if (t.includes('剧') || t.includes('tv') || t.includes('动画') || t.includes('番') || t.includes('综艺')) {
+    return 'tv';
+  }
+  return 'movie';
+}
+
+export function buildYingxiaDetailsUrl(
+  type: 'movie' | 'tv',
+  id: string | number,
+  language = 'zh-CN'
+): string {
+  const params = new URLSearchParams({
+    type,
+    id: String(id),
+    language,
+    v: '5',
+  });
+  return `${YINGXIA_TMDB_ENDPOINT}/v1/details?${params.toString()}`;
+}
+
+export function buildYingxiaCatalogUrl(feed: string, page = 1, language = 'zh-CN'): string {
+  const params = new URLSearchParams({
+    feed,
+    page: String(page),
+    language,
+  });
+  return `${YINGXIA_TMDB_ENDPOINT}/v1/catalog?${params.toString()}`;
+}
+
+/**
+ * MetadataProxy 图片中继映射：
+ * - 默认走 Worker 中继 `${YINGXIA_TMDB_ENDPOINT}/v1/proxy/images.tmdb.org/t/p/...`
+ * - 同时返回 directUrl，方便中继不通时前端自动回退直连
+ */
+export function toMetadataProxyUrl(rawUrl?: string): { proxyUrl: string; directUrl: string } {
+  const clean = (rawUrl || '').trim();
+  if (!clean) return { proxyUrl: '', directUrl: '' };
+
+  if (clean.startsWith('/v1/proxy/')) {
+    const rest = clean.slice('/v1/proxy/'.length);
+    return {
+      proxyUrl: `${YINGXIA_TMDB_ENDPOINT}${clean}`,
+      directUrl: `https://${rest}`,
+    };
+  }
+
+  try {
+    const parsed = new URL(clean);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      parsed.protocol = 'https:';
+      const directUrl = parsed.toString();
+      const proxyUrl = `${YINGXIA_TMDB_ENDPOINT}/v1/proxy/${parsed.host}${parsed.pathname}${parsed.search}`;
+      return { proxyUrl, directUrl };
+    }
+  } catch {
+    /* 非标准 URL 原样返回 */
+  }
+
+  return { proxyUrl: clean, directUrl: clean };
+}
+
+function toTmdbImageUrl(raw: unknown, size: 'w185' | 'w300' | 'w500' | 'w780' | 'w1280' = 'w500'): string {
+  if (typeof raw !== 'string') return '';
+  const s = raw.trim();
+  if (!s) return '';
+  if (/^https?:\/\//i.test(s) || s.startsWith('/v1/proxy/')) return s;
+  if (s.startsWith('/')) return `https://images.tmdb.org/t/p/${size}${s}`;
+  return '';
+}
+
+function parseRatings(raw: unknown): SiliconRatings {
+  if (!raw || typeof raw !== 'object') return {};
+  const r = raw as Record<string, unknown>;
+  const num = (v: unknown) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : undefined;
+  };
+  const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+  const parseSite = (entry: unknown) => {
+    if (!entry || typeof entry !== 'object') return undefined;
+    const o = entry as Record<string, unknown>;
+    const rating = num(o.rating ?? o.score);
+    if (rating === undefined || rating <= 0) return undefined;
+    return { rating, votes: num(o.votes ?? o.count) };
+  };
+
+  const out: SiliconRatings = {};
+  const douban = parseSite(r.douban);
+  const bangumi = parseSite(r.bangumi);
+  const imdb = parseSite(r.imdb);
+  const trakt = parseSite(r.trakt);
+  const letterboxd = parseSite(r.letterboxd);
+  if (douban) out.douban = douban;
+  if (bangumi) out.bangumi = bangumi;
+  if (imdb) out.imdb = imdb;
+  if (trakt) out.trakt = trakt;
+  if (letterboxd) out.letterboxd = letterboxd;
+
+  const meta = num(r.metascore);
+  if (meta !== undefined && meta > 0) out.metascore = Math.round(meta);
+
+  if (r.rottenTomatoes && typeof r.rottenTomatoes === 'object') {
+    const rt = r.rottenTomatoes as Record<string, unknown>;
+    const critics = num(rt.critics);
+    const audience = num(rt.audience);
+    if (critics !== undefined || audience !== undefined) {
+      out.rottenTomatoes = {
+        critics,
+        criticsState: str(rt.criticsState),
+        audience,
+        audienceState: str(rt.audienceState),
+      };
+    }
+  }
+  return out;
+}
+
+function parsePeople(raw: unknown, limit: number): SiliconCastMember[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((entry, idx) => {
+      if (!entry || typeof entry !== 'object') return null;
+      const item = entry as Record<string, unknown>;
+      const name = typeof item.name === 'string' ? item.name.trim() : '';
+      if (!name) return null;
+      const role =
+        (typeof item.role === 'string' && item.role.trim()) ||
+        (typeof item.character === 'string' && item.character.trim()) ||
+        (typeof item.job === 'string' && item.job.trim()) ||
+        '';
+      const profileRaw = toTmdbImageUrl(item.profile ?? item.profile_path ?? item.avatar, 'w185');
+      const profileUrls = toMetadataProxyUrl(profileRaw);
+      return {
+        id: String(item.id ?? `${idx}-${name}`),
+        name,
+        role,
+        profileProxy: profileUrls.proxyUrl,
+        profileDirect: profileUrls.directUrl,
+      };
+    })
+    .filter((p): p is SiliconCastMember => p !== null)
+    .slice(0, limit);
+}
+
+/**
+ * 归一化映匣 Worker GET /v1/details?type=...&id=...&language=zh-CN&v=5 完整返回结构
+ */
+export function normalizeSiliconDetails(
+  id: string | number,
+  type: 'movie' | 'tv',
+  raw: Record<string, unknown> | null | undefined
+): SiliconMovieDetails {
+  const obj = raw && typeof raw === 'object' ? raw : {};
+  const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+  const num = (v: unknown) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : 0;
+  };
+
+  const title = str(obj.name) || str(obj.title);
+  const originalName = str(obj.originalName) || str(obj.original_name);
+  const otherNames = Array.isArray(obj.otherNames)
+    ? obj.otherNames.map((n) => str(n)).filter(Boolean).slice(0, 6)
+    : [];
+  const tagline = str(obj.tagline);
+  const overview = str(obj.overview);
+  const ratingRaw = obj.rating ?? obj.vote_average;
+  const rating = Math.max(0, Math.min(10, Number(num(ratingRaw).toFixed(1))));
+  const voteCount = Math.max(0, Math.round(num(obj.voteCount ?? obj.vote_count)));
+  const releaseDate = str(obj.date) || str(obj.release_date) || str(obj.first_air_date);
+  const year = num(obj.year) || Number(releaseDate.slice(0, 4)) || 0;
+  const runtime = Math.round(num(obj.runtime));
+  const imdbID = str(obj.imdbID) || str(obj.imdb_id);
+  const status = str(obj.status);
+  const link = str(obj.link);
+
+  const genres = Array.isArray(obj.genres)
+    ? obj.genres
+        .map((g) => (typeof g === 'string' ? g.trim() : str((g as Record<string, unknown>)?.name)))
+        .filter(Boolean)
+        .slice(0, 6)
+    : [];
+
+  const countries = Array.isArray(obj.countries)
+    ? obj.countries.map((c) => str(c)).filter(Boolean).slice(0, 4)
+    : [];
+
+  const logo = toTmdbImageUrl(obj.logo, 'w500');
+  const logoUrls = toMetadataProxyUrl(logo);
+
+  const heroPoster = toTmdbImageUrl(obj.heroPoster, 'w780');
+  const heroPosterUrls = toMetadataProxyUrl(heroPoster);
+
+  const backdrop = toTmdbImageUrl(obj.backdrop ?? obj.backdrop_path, 'w1280');
+  const backdropUrls = toMetadataProxyUrl(backdrop);
+
+  const poster = toTmdbImageUrl(obj.poster ?? obj.poster_path, 'w500');
+  const posterUrls = toMetadataProxyUrl(poster);
+
+  const stills = Array.isArray(obj.stills)
+    ? obj.stills
+        .map((s) => toTmdbImageUrl(s, 'w780'))
+        .filter(Boolean)
+        .slice(0, 8)
+        .map((u) => toMetadataProxyUrl(u))
+    : [];
+
+  let trailer: SiliconTrailerRef | null = null;
+  if (obj.trailer && typeof obj.trailer === 'object') {
+    const t = obj.trailer as Record<string, unknown>;
+    const key = str(t.key);
+    const site = str(t.site);
+    if (key) trailer = { site: site || 'IMDb', key };
+  } else if (imdbID && /^tt\d+$/.test(imdbID)) {
+    trailer = { site: 'IMDb', key: imdbID };
+  }
+
+  const cast = parsePeople(obj.cast, 16);
+  const crew = parsePeople(obj.crew, 6);
+
+  const studios: SiliconStudio[] = Array.isArray(obj.studios)
+    ? obj.studios
+        .map((entry, idx) => {
+          if (!entry || typeof entry !== 'object') return null;
+          const s = entry as Record<string, unknown>;
+          const name = str(s.name);
+          if (!name) return null;
+          const logoRaw = toTmdbImageUrl(s.logo, 'w300');
+          const logoMap = toMetadataProxyUrl(logoRaw);
+          return {
+            id: String(s.id ?? `${idx}-${name}`),
+            kind: str(s.kind) || 'company',
+            name,
+            logoProxy: logoMap.proxyUrl,
+            logoDirect: logoMap.directUrl,
+          };
+        })
+        .filter((s): s is SiliconStudio => s !== null)
+        .slice(0, 6)
+    : [];
+
+  const ratings = parseRatings(obj.ratings);
+  const hasData = Boolean(
+    title || overview || logo || heroPoster || rating > 0 || cast.length > 0 || Object.keys(ratings).length > 0
+  );
+
+  return {
+    id: String(id),
+    type,
+    imdbID,
+    title,
+    originalName,
+    otherNames,
+    tagline,
+    overview,
+    rating,
+    voteCount,
+    year,
+    releaseDate,
+    runtime,
+    genres,
+    countries,
+    status,
+    logo,
+    logoProxy: logoUrls.proxyUrl,
+    logoDirect: logoUrls.directUrl,
+    heroPoster,
+    heroPosterProxy: heroPosterUrls.proxyUrl,
+    heroPosterDirect: heroPosterUrls.directUrl,
+    backdrop,
+    backdropProxy: backdropUrls.proxyUrl,
+    backdropDirect: backdropUrls.directUrl,
+    poster,
+    posterProxy: posterUrls.proxyUrl,
+    posterDirect: posterUrls.directUrl,
+    stills,
+    trailer,
+    cast,
+    crew,
+    studios,
+    ratings,
+    link,
+    source: hasData ? 'yingxia-tmdb' : 'none',
+  };
 }
 
 function clamp(n: number, min: number, max: number): number {
@@ -405,20 +502,14 @@ export function hexToRgbString(hex: string): string {
     const b = parseInt(clean.slice(4, 6), 16);
     return `${r}, ${g}, ${b}`;
   }
-  return '232, 111, 81';
+  return '219, 166, 74';
 }
 
-/**
- * 服务端/边缘安全色域映射：
- * - Saturation 固定校准在 60%~85%
- * - Lightness 固定校准在 55%~72%
- * 保证在 #08090b 纯黑背景下光晕通透，且深色按钮文字（#08090b）对比度达标。
- */
 export function calibrateAccentColor(seedOrHex: string): { accentColor: string; accentRgb: string } {
   const input = (seedOrHex || '').trim();
   let h = 0;
-  let s = 72;
-  let l = 64;
+  let s = 68;
+  let l = 58;
 
   const hexMatch = /^#?([0-9a-f]{6})$/i.exec(input);
   if (hexMatch) {
@@ -428,8 +519,8 @@ export function calibrateAccentColor(seedOrHex: string): { accentColor: string; 
     const b = parseInt(hex.slice(4, 6), 16);
     const [rawH, rawS, rawL] = rgbToHsl(r, g, b);
     h = rawH;
-    s = clamp(rawS || 72, 60, 85);
-    l = clamp(rawL || 64, 55, 72);
+    s = clamp(rawS || 68, 55, 82);
+    l = clamp(rawL || 58, 50, 68);
   } else {
     let hash = 2166136261;
     for (let i = 0; i < input.length; i += 1) {
@@ -438,8 +529,8 @@ export function calibrateAccentColor(seedOrHex: string): { accentColor: string; 
     }
     const u = hash >>> 0;
     h = u % 360;
-    s = 60 + ((u >>> 8) % 26); // 60% ~ 85%
-    l = 55 + ((u >>> 16) % 18); // 55% ~ 72%
+    s = 55 + ((u >>> 8) % 28);
+    l = 50 + ((u >>> 16) % 19);
   }
 
   const [r, g, b] = hslToRgb(h, s, l);
@@ -478,12 +569,6 @@ export function toSiliconMovie(item: CatalogItem & { accentColor?: string; accen
   };
 }
 
-/**
- * 解析苹果 CMS vod_play_from 与 vod_play_url：
- * - $$$ 分隔不同播放线路
- * - # 分隔剧集，$ 分隔剧集名与播放地址
- * - 优先把包含 .m3u8 的线路排在前面
- */
 export function parseSiliconPlayLines(playUrl: string, playFrom = ''): SiliconPlayLine[] {
   if (!playUrl) return [];
   const groupNames = playFrom ? playFrom.split('$$$').map((s) => s.trim()) : [];

@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { CatalogItem } from '@/lib/catalog';
-import type { SiliconCastMember, SiliconMovieDetails } from '@/lib/silicon';
+import type { SiliconCastMember, SiliconMovieDetails, SiliconRatings } from '@/lib/silicon';
 import type { SearchResultItem } from '@/lib/types';
 import { CinemaImg } from './cinema-img';
 import { DecisionCard } from './decision-card';
@@ -15,6 +15,13 @@ interface MovieDetailModalProps {
   isAdmin: boolean;
   onClose: () => void;
   onPlay: (hit: SearchResultItem) => void;
+}
+
+interface RatingBadge {
+  key: string;
+  label: string;
+  value: string;
+  accent: string;
 }
 
 function toHeroMedia(url?: string): string {
@@ -31,7 +38,131 @@ function formatRuntime(minutes: number): string {
   return `${m} 分钟`;
 }
 
-function CastAvatar({ member }: { member: SiliconCastMember }) {
+/**
+ * 按 Yingxia-Data-API.md §3.1 顺序构建多站评分徽标：
+ * 豆瓣 → Bangumi → IMDb → Trakt → 烂番茄(影评人) → 爆米花(观众) → TMDB(voteCount>=10) → Metacritic → Letterboxd
+ */
+function buildRatingBadges(
+  ratings: SiliconRatings | undefined,
+  tmdbRating: number,
+  tmdbVotes: number
+): RatingBadge[] {
+  const list: RatingBadge[] = [];
+  if (ratings?.douban?.rating) {
+    list.push({
+      key: 'douban',
+      label: '豆瓣',
+      value: ratings.douban.rating.toFixed(1),
+      accent: 'text-[#6fcf97] border-[#6fcf97]/25 bg-[#6fcf97]/10',
+    });
+  }
+  if (ratings?.bangumi?.rating) {
+    list.push({
+      key: 'bangumi',
+      label: 'BGM',
+      value: ratings.bangumi.rating.toFixed(1),
+      accent: 'text-[#f09199] border-[#f09199]/25 bg-[#f09199]/10',
+    });
+  }
+  if (ratings?.imdb?.rating) {
+    list.push({
+      key: 'imdb',
+      label: 'IMDb',
+      value: ratings.imdb.rating.toFixed(1),
+      accent: 'text-[#f5c518] border-[#f5c518]/30 bg-[#f5c518]/10',
+    });
+  }
+  if (ratings?.trakt?.rating) {
+    list.push({
+      key: 'trakt',
+      label: 'Trakt',
+      value: `${Math.round(ratings.trakt.rating * 10)}%`,
+      accent: 'text-[#ed5565] border-[#ed5565]/25 bg-[#ed5565]/10',
+    });
+  }
+  if (typeof ratings?.rottenTomatoes?.critics === 'number') {
+    const fresh = ratings.rottenTomatoes.criticsState !== 'rotten';
+    list.push({
+      key: 'rt-critics',
+      label: fresh ? '番茄新鲜' : '烂番茄',
+      value: `${Math.round(ratings.rottenTomatoes.critics)}%`,
+      accent: fresh
+        ? 'text-[#fa5252] border-[#fa5252]/25 bg-[#fa5252]/10'
+        : 'text-[#a3e635] border-[#a3e635]/25 bg-[#a3e635]/10',
+    });
+  }
+  if (typeof ratings?.rottenTomatoes?.audience === 'number') {
+    const upright = ratings.rottenTomatoes.audienceState !== 'spilled';
+    list.push({
+      key: 'rt-audience',
+      label: upright ? '爆米花' : '打翻',
+      value: `${Math.round(ratings.rottenTomatoes.audience)}%`,
+      accent: upright
+        ? 'text-[#ffd27a] border-[#ffd27a]/25 bg-[#ffd27a]/10'
+        : 'text-white/70 border-white/15 bg-white/[0.06]',
+    });
+  }
+  if (tmdbRating > 0 && tmdbVotes >= 10) {
+    list.push({
+      key: 'tmdb',
+      label: 'TMDB',
+      value: tmdbRating.toFixed(1),
+      accent: 'text-[#60a5fa] border-[#60a5fa]/25 bg-[#60a5fa]/10',
+    });
+  }
+  if (typeof ratings?.metascore === 'number' && ratings.metascore > 0) {
+    list.push({
+      key: 'metascore',
+      label: 'MC',
+      value: String(ratings.metascore),
+      accent: 'text-[#fbbf24] border-[#fbbf24]/25 bg-[#fbbf24]/10',
+    });
+  }
+  if (ratings?.letterboxd?.rating) {
+    list.push({
+      key: 'letterboxd',
+      label: 'LB',
+      value: ratings.letterboxd.rating.toFixed(1),
+      accent: 'text-[#34d399] border-[#34d399]/25 bg-[#34d399]/10',
+    });
+  }
+  return list;
+}
+
+function ProxyImg({
+  proxyUrl,
+  directUrl,
+  alt,
+  className,
+}: {
+  proxyUrl: string;
+  directUrl: string;
+  alt: string;
+  className: string;
+}) {
+  const [stage, setStage] = useState<'proxy' | 'direct' | 'none'>(
+    proxyUrl ? 'proxy' : directUrl ? 'direct' : 'none'
+  );
+  const src = stage === 'proxy' ? proxyUrl : stage === 'direct' ? directUrl : '';
+  if (!src || stage === 'none') return null;
+
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={src}
+      alt={alt}
+      loading="lazy"
+      decoding="async"
+      referrerPolicy="no-referrer"
+      className={className}
+      onError={() => {
+        setStage((prev) => (prev === 'proxy' && directUrl && directUrl !== proxyUrl ? 'direct' : 'none'));
+      }}
+    />
+  );
+}
+
+function PersonAvatar({ member }: { member: SiliconCastMember }) {
   const [stage, setStage] = useState<'proxy' | 'direct' | 'none'>(
     member.profileProxy ? 'proxy' : member.profileDirect ? 'direct' : 'none'
   );
@@ -55,27 +186,25 @@ function CastAvatar({ member }: { member: SiliconCastMember }) {
       alt={member.name}
       loading="lazy"
       decoding="async"
+      referrerPolicy="no-referrer"
       className="aspect-[2/3] w-full rounded-xl border border-white/10 bg-white/[0.04] object-cover object-top"
       onError={() => {
-        setStage((prev) => {
-          if (prev === 'proxy' && member.profileDirect && member.profileDirect !== member.profileProxy) {
-            return 'direct';
-          }
-          return 'none';
-        });
+        setStage((prev) =>
+          prev === 'proxy' && member.profileDirect && member.profileDirect !== member.profileProxy
+            ? 'direct'
+            : 'none'
+        );
       }}
     />
   );
 }
 
 /**
- * 映匣风格影片详情弹窗：
- * - 顶部剧照 + 透明 PNG 艺术字 logo（MetadataProxy 三级回退）
- * - 完整元数据（评分、投票人数、上映日期、时长、类型）
- * - 预告片内嵌播放 / 外链切换
- * - 完整影片简介
- * - 演员阵容横向列表（头像走 MetadataProxy 回退）
- * - 可用片源播放列表
+ * 映匣风格影片详情弹窗（对齐 Yingxia-Data-API.md 全部字段）：
+ * - 顶部 heroPoster / backdrop + 透明 PNG 艺术字 Logo
+ * - 豆瓣/IMDb/Trakt/烂番茄/爆米花/TMDB/Metacritic/Letterboxd 单行多站评分徽标
+ * - IMDb GraphQL 预告片解析与原生 <video> 代理播放
+ * - 完整简介、主创、演职人员头像横滑、剧照图集与可用片源
  */
 export function MovieDetailModal({
   movie,
@@ -87,15 +216,24 @@ export function MovieDetailModal({
 }: MovieDetailModalProps) {
   const [details, setDetails] = useState<SiliconMovieDetails | null>(null);
   const [detailsLoading, setDetailsLoading] = useState(true);
-  const [activeTrailerIdx, setActiveTrailerIdx] = useState<number | null>(null);
   const [backdropFailed, setBackdropFailed] = useState(false);
+
+  const [trailerOpen, setTrailerOpen] = useState(false);
+  const [trailerLoading, setTrailerLoading] = useState(false);
+  const [trailerUrl, setTrailerUrl] = useState('');
+  const [trailerTitle, setTrailerTitle] = useState('');
+  const [trailerError, setTrailerError] = useState('');
 
   useEffect(() => {
     let cancelled = false;
     setDetails(null);
-    setActiveTrailerIdx(null);
     setBackdropFailed(false);
     setDetailsLoading(true);
+    setTrailerOpen(false);
+    setTrailerUrl('');
+    setTrailerTitle('');
+    setTrailerError('');
+
     void fetchSiliconDetailsCached(movie.id, movie.ty, movie.t)
       .then((res) => {
         if (!cancelled) setDetails(res);
@@ -111,6 +249,8 @@ export function MovieDetailModal({
   const rawBanner =
     details?.backdropProxy ||
     details?.backdropDirect ||
+    details?.heroPosterProxy ||
+    details?.heroPosterDirect ||
     movie.backdrop ||
     details?.posterProxy ||
     movie.poster ||
@@ -118,15 +258,48 @@ export function MovieDetailModal({
   const bannerUrl = !backdropFailed ? toHeroMedia(rawBanner) : toHeroMedia(movie.poster || '');
 
   const rating = details?.rating || movie.r || 0;
+  const voteCount = details?.voteCount || 0;
   const releaseDate = details?.releaseDate || movie.d || (movie.y ? String(movie.y) : '');
   const runtimeText = formatRuntime(details?.runtime || 0);
   const overview = details?.overview || movie.w || '';
-  const trailers = details?.trailers || [];
   const cast = details?.cast || [];
-  const activeTrailer = activeTrailerIdx !== null ? trailers[activeTrailerIdx] : null;
-  const canEmbedYoutube = Boolean(
-    activeTrailer?.key && activeTrailer.site.toLowerCase().includes('youtube')
+  const crew = details?.crew || [];
+  const stills = details?.stills || [];
+  const trailerKey = details?.trailer?.key || details?.imdbID || '';
+
+  const badges = useMemo(
+    () => buildRatingBadges(details?.ratings, rating, voteCount),
+    [details?.ratings, rating, voteCount]
   );
+
+  const toggleTrailer = async () => {
+    if (trailerOpen) {
+      setTrailerOpen(false);
+      return;
+    }
+    setTrailerOpen(true);
+    if (trailerUrl || !trailerKey) return;
+
+    setTrailerLoading(true);
+    setTrailerError('');
+    try {
+      const res = await fetch(`/api/silicon/trailer?id=${encodeURIComponent(trailerKey)}`);
+      const data = (await res.json()) as {
+        found?: boolean;
+        trailer?: { streamUrl?: string; title?: string };
+      };
+      if (data.found && data.trailer?.streamUrl) {
+        setTrailerUrl(data.trailer.streamUrl);
+        setTrailerTitle(data.trailer.title || '官方预告片');
+      } else {
+        setTrailerError('暂无可播放的预告片');
+      }
+    } catch {
+      setTrailerError('预告片加载失败，请稍后重试');
+    } finally {
+      setTrailerLoading(false);
+    }
+  };
 
   return (
     <div
@@ -146,7 +319,7 @@ export function MovieDetailModal({
               loading="eager"
               decoding="async"
               onAllFailed={() => setBackdropFailed(true)}
-              className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-75"
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-78"
             />
           ) : null}
           <div
@@ -182,18 +355,27 @@ export function MovieDetailModal({
         </div>
 
         <div className="space-y-6 p-5 lg:p-7">
+          {/* 多站评分徽标（单行横排不换行，按 §3.1 顺序） */}
+          {badges.length > 0 && (
+            <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5">
+              {badges.map((b) => (
+                <span
+                  key={b.key}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-1 font-mono text-[11px] leading-none ${b.accent}`}
+                >
+                  <span className="opacity-80">{b.label}</span>
+                  <span className="font-semibold text-[#f3efe6]">{b.value}</span>
+                </span>
+              ))}
+            </div>
+          )}
+
           {/* 元数据与预告片按钮栏 */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-white/70">
-              {rating > 0 && (
+              {badges.length === 0 && rating > 0 && (
                 <span className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/[0.06] px-2 py-0.5 text-[#ffd27a]">
-                  <svg className="h-3 w-3 fill-current" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z" />
-                  </svg>
                   <span className="font-semibold">{rating.toFixed(1)}</span>
-                  {details?.voteCount ? (
-                    <span className="text-[10px] text-white/50">({details.voteCount})</span>
-                  ) : null}
                 </span>
               )}
               {releaseDate && <span>{releaseDate}</span>}
@@ -209,63 +391,46 @@ export function MovieDetailModal({
               ))}
             </div>
 
-            {trailers.length > 0 && (
+            {trailerKey && /^tt\d+$/.test(trailerKey) && (
               <button
                 type="button"
-                onClick={() => setActiveTrailerIdx(activeTrailerIdx === null ? 0 : null)}
+                onClick={() => void toggleTrailer()}
                 className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-xs font-medium text-[#f3efe6] transition hover:bg-white/20"
               >
                 <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true">
                   <rect x="2" y="5" width="20" height="14" rx="2.5" />
                   <path fill="currentColor" stroke="none" d="M10 9l5 3-5 3V9z" />
                 </svg>
-                <span>{activeTrailerIdx === null ? '观看预告片' : '收起预告片'}</span>
+                <span>{trailerOpen ? '收起预告片' : '观看预告片'}</span>
               </button>
             )}
           </div>
 
-          {/* 预告片内嵌播放区 */}
-          {activeTrailer && (
+          {/* 预告片播放器（IMDb GraphQL -> /api/silicon/trailer/stream Range 代理） */}
+          {trailerOpen && (
             <div className="overflow-hidden rounded-2xl border border-white/12 bg-black">
-              {canEmbedYoutube ? (
-                <div className="aspect-video w-full">
-                  <iframe
-                    src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(activeTrailer.key)}?autoplay=1`}
-                    title={activeTrailer.name}
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
-                    className="h-full w-full border-0"
+              {trailerLoading ? (
+                <div className="flex aspect-video w-full items-center justify-center font-mono text-xs text-white/50">
+                  正在解析 IMDb 预告片直链…
+                </div>
+              ) : trailerUrl ? (
+                <div>
+                  <video
+                    src={trailerUrl}
+                    controls
+                    autoPlay
+                    playsInline
+                    className="aspect-video w-full bg-black"
                   />
+                  {trailerTitle && (
+                    <div className="border-t border-white/10 px-3.5 py-2 text-[11px] text-white/60">
+                      {trailerTitle}
+                    </div>
+                  )}
                 </div>
               ) : (
-                <div className="flex items-center justify-between px-4 py-3 text-xs text-white/80">
-                  <span className="truncate">{activeTrailer.name}</span>
-                  <a
-                    href={activeTrailer.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="shrink-0 rounded-full bg-[#f3efe6] px-3 py-1 text-[11px] font-medium text-[#08090b]"
-                  >
-                    新窗口播放
-                  </a>
-                </div>
-              )}
-              {trailers.length > 1 && (
-                <div className="flex gap-2 overflow-x-auto border-t border-white/10 p-2.5 no-scrollbar">
-                  {trailers.map((t, idx) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => setActiveTrailerIdx(idx)}
-                      className={`shrink-0 rounded-full px-3 py-1 text-[11px] transition ${
-                        idx === activeTrailerIdx
-                          ? 'bg-[#f3efe6] font-medium text-[#08090b]'
-                          : 'bg-white/[0.08] text-white/75 hover:bg-white/15'
-                      }`}
-                    >
-                      {t.name}
-                    </button>
-                  ))}
+                <div className="flex aspect-video w-full items-center justify-center px-4 text-center text-xs text-white/55">
+                  {trailerError || '暂无预告片'}
                 </div>
               )}
             </div>
@@ -279,24 +444,67 @@ export function MovieDetailModal({
             </p>
           </section>
 
-          {/* 演员阵容 */}
+          {/* 剧照图集（为空不显示） */}
+          {stills.length > 0 && (
+            <section>
+              <div className="mb-2.5 flex items-center justify-between">
+                <h3 className="text-xs font-semibold tracking-wide text-white/55">剧照图集</h3>
+                <span className="font-mono text-[10px] text-white/35">{stills.length} 张</span>
+              </div>
+              <div className="no-scrollbar flex gap-2.5 overflow-x-auto pb-1">
+                {stills.map((s, idx) => (
+                  <div
+                    key={`${s.directUrl}-${idx}`}
+                    className="aspect-[16/9] w-[220px] flex-shrink-0 overflow-hidden rounded-xl border border-white/10 bg-white/[0.04]"
+                  >
+                    <ProxyImg
+                      proxyUrl={s.proxyUrl}
+                      directUrl={s.directUrl}
+                      alt={`${movie.t} 剧照 ${idx + 1}`}
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* 演职人员（为空不显示） */}
           {cast.length > 0 && (
             <section>
               <div className="mb-2.5 flex items-center justify-between">
-                <h3 className="text-xs font-semibold tracking-wide text-white/55">演职人员</h3>
+                <h3 className="text-xs font-semibold tracking-wide text-white/55">演员阵容</h3>
                 <span className="font-mono text-[10px] text-white/35">{cast.length} 位</span>
               </div>
               <div className="no-scrollbar flex gap-3 overflow-x-auto pb-1">
                 {cast.map((member) => (
                   <div key={member.id} className="w-[82px] flex-shrink-0 lg:w-[92px]">
-                    <CastAvatar member={member} />
+                    <PersonAvatar member={member} />
                     <div className="mt-1.5 truncate text-[11px] font-medium text-[#f3efe6]">
                       {member.name}
                     </div>
-                    {member.character && (
-                      <div className="truncate text-[10px] text-white/45">{member.character}</div>
+                    {member.role && (
+                      <div className="truncate text-[10px] text-white/45">{member.role}</div>
                     )}
                   </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* 主创人员（为空不显示） */}
+          {crew.length > 0 && (
+            <section>
+              <h3 className="mb-2 text-xs font-semibold tracking-wide text-white/55">主创团队</h3>
+              <div className="flex flex-wrap gap-2">
+                {crew.map((member) => (
+                  <span
+                    key={`${member.id}-${member.role}`}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[11px] text-white/80"
+                  >
+                    <span>{member.name}</span>
+                    {member.role && <span className="text-white/40">{member.role}</span>}
+                  </span>
                 ))}
               </div>
             </section>

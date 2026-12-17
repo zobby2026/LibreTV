@@ -10,7 +10,8 @@ import {
 
 export const runtime = 'nodejs';
 
-const SIX_HOURS = 21600;
+// 按 Yingxia-Data-API.md §7 建议：details 缓存 30 分钟
+const THIRTY_MINUTES = 1800;
 
 function resolveNumericTmdbIdFromCatalog(title: string): { id: string; type?: 'movie' | 'tv' } | null {
   const clean = title.trim().toLowerCase();
@@ -31,8 +32,8 @@ function resolveNumericTmdbIdFromCatalog(title: string): { id: string; type?: 'm
 }
 
 /**
- * GET /api/silicon/details?type=movie|tv&id=693134&title=沙丘2&language=zh-CN
- * 代理映匣 TMDBMatch.details() 接口，返回完整影片元数据（艺术字 logo、简介、评分、演员、预告片）。
+ * GET /api/silicon/details?type=movie|tv&id=550&language=zh-CN
+ * 代理映匣 Worker /v1/details?v=5 接口，返回完整影片元数据（logo、heroPoster、ratings、cast、crew、stills、trailer）。
  */
 export async function GET(req: Request) {
   const url = new URL(req.url);
@@ -55,12 +56,13 @@ export async function GET(req: Request) {
   }
 
   const cacheReq = new Request(req.url, { method: 'GET' });
-  return withEdgeCache(cacheReq, SIX_HOURS, async () => {
+  return withEdgeCache(cacheReq, THIRTY_MINUTES, async () => {
     const endpoint = buildYingxiaDetailsUrl(type, id, language);
     try {
       const res = await fetchUpstream(endpoint, {
         timeoutMs: 6000,
         headers: {
+          'User-Agent': 'Yingxia-Web/1.0',
           Accept: 'application/json',
         },
       });
@@ -73,7 +75,7 @@ export async function GET(req: Request) {
       return NextResponse.json(payload, {
         status: 200,
         headers: {
-          'Cache-Control': `public, max-age=${SIX_HOURS}`,
+          'Cache-Control': `public, max-age=${THIRTY_MINUTES}`,
         },
       });
     } catch {
