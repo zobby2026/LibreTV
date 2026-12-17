@@ -169,6 +169,17 @@ export function HeroCarousel({
   searchSlot,
 }: HeroCarouselProps) {
   const slides = items.slice(0, 10);
+  const [brokenBackdrops, setBrokenBackdrops] = useState<Set<string>>(() => new Set());
+
+  const markBackdropBroken = (id: string | number) => {
+    const key = String(id);
+    setBrokenBackdrops((prev) => {
+      if (prev.has(key)) return prev;
+      const next = new Set(prev);
+      next.add(key);
+      return next;
+    });
+  };
 
   return (
     <section
@@ -246,13 +257,9 @@ export function HeroCarousel({
         style={{ scrollSnapType: 'x mandatory' }}
       >
         {slides.map((m, idx) => {
-          const nearHero =
-            idx === 0 ||
-            Math.abs(idx - activeIndex) <= 1 ||
-            (slides.length > 2 && Math.abs(idx - activeIndex) >= slides.length - 1);
-          const hasBackdrop = Boolean(m.backdrop);
           const backdropUrl = toHeroMedia(m.backdrop);
           const posterUrl = toHeroMedia(m.poster) || toListPoster(m.poster);
+          const useBackdrop = Boolean(backdropUrl) && !brokenBackdrops.has(String(m.id));
           const isFirst = idx === 0;
 
           return (
@@ -264,16 +271,17 @@ export function HeroCarousel({
               }}
             >
               {/* 双层自适应构图 */}
-              {nearHero && hasBackdrop && backdropUrl ? (
+              {useBackdrop && backdropUrl ? (
                 <CinemaImg
                   src={backdropUrl}
                   alt={m.title}
                   fetchPriority={isFirst ? 'high' : undefined}
                   loading={isFirst ? 'eager' : 'lazy'}
                   decoding="async"
+                  onAllFailed={() => markBackdropBroken(m.id)}
                   className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
                 />
-              ) : nearHero && posterUrl ? (
+              ) : posterUrl ? (
                 <>
                   {/* 底层：放大并高斯模糊的同源海报填满氛围 */}
                   <CinemaImg

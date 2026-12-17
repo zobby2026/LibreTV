@@ -10,6 +10,7 @@ interface CinemaImgProps {
   decoding?: 'async' | 'auto' | 'sync';
   fetchPriority?: 'high' | 'low' | 'auto';
   draggable?: boolean;
+  onAllFailed?: () => void;
 }
 
 const DOUBAN_PROXY_PREFIX = '/api/img?url=';
@@ -44,6 +45,7 @@ export function CinemaImg({
   decoding = 'async',
   fetchPriority,
   draggable,
+  onAllFailed,
 }: CinemaImgProps) {
   const candidates = useMemo(() => buildCandidates(src), [src]);
   const [idx, setIdx] = useState(0);
@@ -66,7 +68,15 @@ export function CinemaImg({
       draggable={draggable}
       referrerPolicy="no-referrer"
       className={className}
-      onError={() => setIdx((i) => i + 1)}
+      onError={() => {
+        setIdx((i) => {
+          const next = i + 1;
+          if (next >= candidates.length) {
+            onAllFailed?.();
+          }
+          return next;
+        });
+      }}
     />
   );
 }
