@@ -8,7 +8,7 @@ export interface SiliconMovieItem {
   rating: number;
   type: string;
   poster: string;
-  backdrop: string;
+  backdrop?: string;
   overview: string;
   aiIntro: string;
   accentColor: string;
