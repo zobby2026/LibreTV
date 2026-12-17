@@ -13,6 +13,63 @@ export interface SiliconMovieItem {
   aiIntro: string;
   accentColor: string;
   accentRgb: string;
+  logo?: string;
+}
+
+export const YINGXIA_TMDB_ENDPOINT = 'https://yingxia-tmdb.getmegaportal.com';
+
+export function inferSiliconMediaType(type?: string): 'movie' | 'tv' {
+  const t = (type || '').toLowerCase();
+  if (t.includes('剧') || t.includes('tv') || t.includes('动画') || t.includes('番') || t.includes('综艺')) {
+    return 'tv';
+  }
+  return 'movie';
+}
+
+export function buildYingxiaDetailsUrl(
+  type: 'movie' | 'tv',
+  id: string | number,
+  language = 'zh-CN'
+): string {
+  const params = new URLSearchParams({
+    type,
+    id: String(id),
+    language,
+    v: '5',
+  });
+  return `${YINGXIA_TMDB_ENDPOINT}/v1/details?${params.toString()}`;
+}
+
+/**
+ * MetadataProxy 图片中继映射：
+ * - 默认走 Worker 中继 `${YINGXIA_TMDB_ENDPOINT}/v1/proxy/images.tmdb.org/t/p/w500/...`
+ * - 同时返回 directUrl，方便中继不通时前端自动回退直连
+ */
+export function toMetadataProxyUrl(rawUrl?: string): { proxyUrl: string; directUrl: string } {
+  const clean = (rawUrl || '').trim();
+  if (!clean) return { proxyUrl: '', directUrl: '' };
+
+  if (clean.startsWith('/v1/proxy/')) {
+    const rest = clean.slice('/v1/proxy/'.length);
+    return {
+      proxyUrl: `${YINGXIA_TMDB_ENDPOINT}${clean}`,
+      directUrl: `https://${rest}`,
+    };
+  }
+
+  try {
+    const parsed = new URL(clean);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      parsed.protocol = 'https:';
+      const directUrl = parsed.toString();
+      const proxyUrl = `${YINGXIA_TMDB_ENDPOINT}/v1/proxy/${parsed.host}${parsed.pathname}${parsed.search}`;
+      return { proxyUrl, directUrl };
+    }
+  } catch {
+    /* 非标准 URL 原样返回 */
+  }
+
+  return { proxyUrl: clean, directUrl: clean };
 }
 
 export interface SiliconBoard {
@@ -202,6 +259,7 @@ export function toSiliconMovie(item: CatalogItem & { accentColor?: string; accen
     aiIntro: item.ai || item.w || '',
     accentColor: calibrated.accentColor,
     accentRgb: item.accentRgb || calibrated.accentRgb,
+    logo: item.logo || undefined,
   };
 }
 

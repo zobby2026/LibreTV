@@ -7,7 +7,7 @@ export const runtime = 'nodejs';
 
 const THIRTY_DAYS = 2592000;
 const DOUBAN_HOST_RE = /\.doubanio\.com$/i;
-const TMDB_HOST_RE = /^image\.tmdb\.org$/i;
+const TMDB_HOST_RE = /^images?\.tmdb\.org$/i;
 const MOBILE_UA =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
 

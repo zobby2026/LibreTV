@@ -1,6 +1,7 @@
 'use client';
 
-import type { ReactNode, RefObject } from 'react';
+import { useEffect, useState, type ReactNode, type RefObject } from 'react';
+import { inferSiliconMediaType, toMetadataProxyUrl } from '@/lib/silicon';
 import { CinemaImg } from './cinema-img';
 
 export interface HeroSlideItem {
@@ -12,10 +13,115 @@ export interface HeroSlideItem {
   type: string;
   poster: string;
   backdrop?: string;
+  logo?: string;
   overview: string;
   aiIntro: string;
   accentColor: string;
   accentRgb: string;
+}
+
+const logoCache = new Map<string, string>();
+
+/**
+ * 艺术字标题组件（MetadataProxy 三级回退）：
+ * 1. 默认走 Worker 中继 /v1/proxy/images.tmdb.org/t/p/w500/...
+ * 2. 若 Workers 中继失败，自动回退直连 https://images.tmdb.org/...
+ * 3. 若图片加载失败或无 logo，回退到纯文本标题
+ */
+function HeroTitleLogo({
+  id,
+  type,
+  title,
+  initialLogo,
+  fetchPriority,
+}: {
+  id: string | number;
+  type: string;
+  title: string;
+  initialLogo?: string;
+  fetchPriority?: 'high' | 'low' | 'auto';
+}) {
+  const mediaType = inferSiliconMediaType(type);
+  const cacheKey = `${mediaType}:${String(id)}`;
+  const [rawLogo, setRawLogo] = useState<string>(
+    () => initialLogo || logoCache.get(cacheKey) || ''
+  );
+  const [stage, setStage] = useState<'proxy' | 'direct' | 'text'>(() => {
+    const existing = initialLogo || logoCache.get(cacheKey) || '';
+    return existing ? 'proxy' : 'text';
+  });
+
+  useEffect(() => {
+    if (initialLogo) {
+      logoCache.set(cacheKey, initialLogo);
+      setRawLogo(initialLogo);
+      setStage('proxy');
+      return;
+    }
+
+    const idStr = String(id).trim();
+    if (!/^\d+$/.test(idStr)) return;
+
+    if (logoCache.has(cacheKey)) {
+      const cached = logoCache.get(cacheKey) || '';
+      if (cached) {
+        setRawLogo(cached);
+        setStage('proxy');
+      }
+      return;
+    }
+
+    let cancelled = false;
+    void fetch(`/api/silicon/details?type=${mediaType}&id=${encodeURIComponent(idStr)}&language=zh-CN`)
+      .then((res) => (res.ok ? (res.json() as Promise<{ logo?: string }>) : null))
+      .then((data) => {
+        if (cancelled) return;
+        const found = typeof data?.logo === 'string' ? data.logo.trim() : '';
+        logoCache.set(cacheKey, found);
+        if (found) {
+          setRawLogo(found);
+          setStage('proxy');
+        }
+      })
+      .catch(() => {
+        logoCache.set(cacheKey, '');
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [cacheKey, id, initialLogo, mediaType]);
+
+  const { proxyUrl, directUrl } = toMetadataProxyUrl(rawLogo);
+  const activeSrc = stage === 'proxy' ? proxyUrl : stage === 'direct' ? directUrl : '';
+
+  if (!activeSrc || stage === 'text') {
+    return (
+      <h1 className="mb-2 font-serif text-[34px] font-bold leading-tight tracking-tight text-[#f3efe6] lg:text-5xl">
+        {title}
+      </h1>
+    );
+  }
+
+  return (
+    <h1 className="mb-2 flex items-end">
+      <img
+        src={activeSrc}
+        alt={title}
+        fetchPriority={fetchPriority}
+        decoding="async"
+        className="max-h-14 w-auto max-w-[82%] object-contain object-left drop-shadow-[0_6px_18px_rgba(0,0,0,0.65)] lg:max-h-20"
+        onError={() => {
+          setStage((prev) => {
+            if (prev === 'proxy' && directUrl && directUrl !== proxyUrl) {
+              return 'direct';
+            }
+            return 'text';
+          });
+        }}
+      />
+    </h1>
+  );
 }
 
 interface HeroCarouselProps {
@@ -223,9 +329,13 @@ export function HeroCarousel({
                       {m.date || (m.year ? String(m.year) : '精选')} · {m.type}
                     </span>
                   </div>
-                  <h1 className="mb-2 font-serif text-[34px] font-bold leading-tight tracking-tight text-[#f3efe6] lg:text-5xl">
-                    {m.title}
-                  </h1>
+                  <HeroTitleLogo
+                    id={m.id}
+                    type={m.type}
+                    title={m.title}
+                    initialLogo={m.logo}
+                    fetchPriority={isFirst ? 'high' : undefined}
+                  />
                   <p className="mb-5 line-clamp-2 font-mono text-xs leading-relaxed text-[#f3efe6]/85 lg:text-sm">
                     AI ▸ {m.aiIntro || m.overview || '精选高分影视'}
                   </p>

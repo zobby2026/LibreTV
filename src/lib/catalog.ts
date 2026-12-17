@@ -14,6 +14,7 @@ export interface CatalogItem {
   ty: string;
   poster: string;
   backdrop?: string;
+  logo?: string;
   w: string;
   ai?: string;
   kind?: string;

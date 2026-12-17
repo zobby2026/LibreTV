@@ -86,6 +86,7 @@ function siliconMovieToCatalogItem(m: SiliconMovieItem): CatalogItem {
     ty: m.type,
     poster: m.poster,
     backdrop: m.backdrop || undefined,
+    logo: m.logo || undefined,
     w: m.overview,
     ai: m.aiIntro,
     accentColor: m.accentColor,
