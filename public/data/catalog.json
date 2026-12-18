@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-17T23:18:24.264Z",
+  "updated_at": "2026-12-18T23:17:50.114Z",
   "source": "douban",
   "hero": [
     {
@@ -7,7 +7,7 @@
       "t": "复仇者联盟5",
       "y": 2026,
       "d": "2026",
-      "r": 5.9,
+      "r": 5.8,
       "a": "#5ea8ff",
       "b": "#0d1b2a",
       "ty": "电影",
@@ -21,7 +21,7 @@
       "t": "悲惨世界",
       "y": 2026,
       "d": "2026",
-      "r": 8.3,
+      "r": 8.4,
       "a": "#5ea8ff",
       "b": "#0d1b2a",
       "ty": "电影",
@@ -35,7 +35,7 @@
       "t": "泥面人",
       "y": 2026,
       "d": "2026",
-      "r": 7.6,
+      "r": 7.5,
       "a": "#5ea8ff",
       "b": "#0d1b2a",
       "ty": "电影",
@@ -154,7 +154,7 @@
           "t": "复仇者联盟5",
           "y": 2026,
           "d": "2026",
-          "r": 5.9,
+          "r": 5.8,
           "a": "#5ea8ff",
           "b": "#0d1b2a",
           "ty": "电影",
@@ -168,7 +168,7 @@
           "t": "悲惨世界",
           "y": 2026,
           "d": "2026",
-          "r": 8.3,
+          "r": 8.4,
           "a": "#5ea8ff",
           "b": "#0d1b2a",
           "ty": "电影",
@@ -182,7 +182,7 @@
           "t": "泥面人",
           "y": 2026,
           "d": "2026",
-          "r": 7.6,
+          "r": 7.5,
           "a": "#5ea8ff",
           "b": "#0d1b2a",
           "ty": "电影",
@@ -315,7 +315,7 @@
           "t": "此刻的生活",
           "y": 2026,
           "d": "2026",
-          "r": 0,
+          "r": 5.9,
           "a": "#ff8c42",
           "b": "#2b1608",
           "ty": "剧集",
@@ -325,18 +325,18 @@
           "w": "2026 / 中国大陆 / 剧情 / 胡坤 温若寒 于小忱 / 唐嫣 俞飞鸿"
         },
         {
-          "id": "db_36924132",
-          "t": "梦响年代",
+          "id": "db_36528284",
+          "t": "隐瞒之事",
           "y": 2026,
           "d": "2026",
-          "r": 8.9,
-          "a": "#ffd27a",
-          "b": "#29200b",
+          "r": 0,
+          "a": "#4ecdc4",
+          "b": "#0b2220",
           "ty": "剧集",
           "kind": "剧集",
-          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2938330984.jpg",
+          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2921305953.jpg",
           "backdrop": "",
-          "w": "2026 / 韩国 / 剧情 爱情 历史 / 李允正 / 宋慧乔 孔刘"
+          "w": "2026 / 中国大陆 / 剧情 爱情 悬疑 犯罪 / 连奕琦 / 陈晓 杨子姗"
         },
         {
           "id": "db_35235320",
@@ -367,20 +367,6 @@
           "w": "2026 / 中国大陆 / 家庭 / 傅东育 赵小溪 / 梁冠华 蒋欣"
         },
         {
-          "id": "db_37463990",
-          "t": "疾风劲草",
-          "y": 2026,
-          "d": "2026",
-          "r": 0,
-          "a": "#7ae582",
-          "b": "#0d2412",
-          "ty": "剧集",
-          "kind": "剧集",
-          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937884538.jpg",
-          "backdrop": "",
-          "w": "2026 / 中国大陆 / 剧情 悬疑 犯罪 / 郑晓龙 金晔 / 郭京飞 宋茜"
-        },
-        {
           "id": "db_36678425",
           "t": "新聊斋",
           "y": 2026,
@@ -393,6 +379,34 @@
           "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2938311030.jpg",
           "backdrop": "",
           "w": "2026 / 中国大陆 / 剧情 爱情 奇幻 / 沙维琪 / 张淼怡 常华森"
+        },
+        {
+          "id": "db_37463990",
+          "t": "疾风劲草",
+          "y": 2026,
+          "d": "2026",
+          "r": 6.6,
+          "a": "#7ae582",
+          "b": "#0d2412",
+          "ty": "剧集",
+          "kind": "剧集",
+          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937884538.jpg",
+          "backdrop": "",
+          "w": "2026 / 中国大陆 / 剧情 悬疑 犯罪 / 郑晓龙 金晔 / 郭京飞 宋茜"
+        },
+        {
+          "id": "db_36924132",
+          "t": "梦响年代",
+          "y": 2026,
+          "d": "2026",
+          "r": 8.9,
+          "a": "#ffd27a",
+          "b": "#29200b",
+          "ty": "剧集",
+          "kind": "剧集",
+          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2938330984.jpg",
+          "backdrop": "",
+          "w": "2026 / 韩国 / 剧情 爱情 历史 / 李允正 / 宋慧乔 孔刘"
         },
         {
           "id": "db_34607563",
@@ -421,20 +435,6 @@
           "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2935797899.jpg",
           "backdrop": "",
           "w": "2026 / 韩国 / 剧情 喜剧 爱情 / 朴丹熙 / 任时完 薛仁雅"
-        },
-        {
-          "id": "db_36689621",
-          "t": "今天是太阳雨",
-          "y": 2026,
-          "d": "2026",
-          "r": 7.9,
-          "a": "#7ae582",
-          "b": "#0d2412",
-          "ty": "剧集",
-          "kind": "剧集",
-          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2935903589.jpg",
-          "backdrop": "",
-          "w": "2026 / 中国大陆 / 剧情 爱情 / 猫的树 / 杨超越 董思成"
         }
       ]
     },
@@ -463,7 +463,7 @@
           "t": "此刻的生活",
           "y": 2026,
           "d": "2026",
-          "r": 0,
+          "r": 5.9,
           "a": "#ff8c42",
           "b": "#2b1608",
           "ty": "剧集",
@@ -519,21 +519,6 @@
           "w": "2026 / 中国大陆 / 家庭 / 傅东育 赵小溪 / 梁冠华 蒋欣"
         },
         {
-          "id": "db_37463990",
-          "t": "疾风劲草",
-          "y": 2026,
-          "d": "2026",
-          "r": 0,
-          "a": "#7ae582",
-          "b": "#0d2412",
-          "ty": "剧集",
-          "kind": "剧集",
-          "rg": "大陆",
-          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937884538.jpg",
-          "backdrop": "",
-          "w": "2026 / 中国大陆 / 剧情 悬疑 犯罪 / 郑晓龙 金晔 / 郭京飞 宋茜"
-        },
-        {
           "id": "db_36678425",
           "t": "新聊斋",
           "y": 2026,
@@ -547,6 +532,21 @@
           "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2938311030.jpg",
           "backdrop": "",
           "w": "2026 / 中国大陆 / 剧情 爱情 奇幻 / 沙维琪 / 张淼怡 常华森"
+        },
+        {
+          "id": "db_37463990",
+          "t": "疾风劲草",
+          "y": 2026,
+          "d": "2026",
+          "r": 6.6,
+          "a": "#7ae582",
+          "b": "#0d2412",
+          "ty": "剧集",
+          "kind": "剧集",
+          "rg": "大陆",
+          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937884538.jpg",
+          "backdrop": "",
+          "w": "2026 / 中国大陆 / 剧情 悬疑 犯罪 / 郑晓龙 金晔 / 郭京飞 宋茜"
         },
         {
           "id": "db_36689621",
@@ -579,19 +579,19 @@
           "w": "2026 / 中国大陆 / 剧情 / 张晓波 / 肖战 倪大红"
         },
         {
-          "id": "db_27296651",
-          "t": "不为人知的故事",
+          "id": "db_35391076",
+          "t": "广州风云",
           "y": 2026,
           "d": "2026",
-          "r": 6.7,
-          "a": "#e86f51",
-          "b": "#2b130e",
+          "r": 0,
+          "a": "#ffd27a",
+          "b": "#29200b",
           "ty": "剧集",
           "kind": "剧集",
           "rg": "大陆",
-          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937833883.jpg",
+          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2938030454.jpg",
           "backdrop": "",
-          "w": "2026 / 中国大陆 / 爱情 犯罪 / 连奕琦 高炳权 / 黄轩 金晨"
+          "w": "2026 / 中国大陆 / 剧情 古装 / 曹盾 / 朱亚文 俞灏明"
         }
       ]
     },
@@ -600,6 +600,21 @@
       "name": "日韩剧",
       "sub": "东亚精选热播",
       "items": [
+        {
+          "id": "db_36924132",
+          "t": "梦响年代",
+          "y": 2026,
+          "d": "2026",
+          "r": 8.9,
+          "a": "#ffd27a",
+          "b": "#29200b",
+          "ty": "剧集",
+          "kind": "剧集",
+          "rg": "日韩",
+          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2938330984.jpg",
+          "backdrop": "",
+          "w": "2026 / 韩国 / 剧情 爱情 历史 / 李允正 / 宋慧乔 孔刘"
+        },
         {
           "id": "db_34607563",
           "t": "第二个信号",
@@ -616,19 +631,19 @@
           "w": "2026 / 韩国 / 剧情 悬疑 犯罪 / 安泰镇 / 李帝勋 金惠秀"
         },
         {
-          "id": "db_36924132",
-          "t": "梦响年代",
+          "id": "db_37855767",
+          "t": "家族计划 第二季",
           "y": 2026,
           "d": "2026",
-          "r": 8.9,
-          "a": "#ffd27a",
-          "b": "#29200b",
+          "r": 0,
+          "a": "#4ecdc4",
+          "b": "#0b2220",
           "ty": "剧集",
           "kind": "剧集",
           "rg": "日韩",
-          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2938330984.jpg",
+          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937940712.jpg",
           "backdrop": "",
-          "w": "2026 / 韩国 / 剧情 爱情 历史 / 李允正 / 宋慧乔 孔刘"
+          "w": "2026 / 韩国 / 动作 惊悚 犯罪 奇幻 / 金政敏 / 裴斗娜 白润植"
         },
         {
           "id": "db_37806882",
@@ -691,19 +706,19 @@
           "w": "2026 / 韩国 / 喜剧 恐怖 奇幻 / 金多珉 / 李宰旭 高旻示"
         },
         {
-          "id": "db_37441663",
-          "t": "代考风暴",
+          "id": "db_38230782",
+          "t": "绑架游戏",
           "y": 2026,
           "d": "2026",
-          "r": 7.6,
-          "a": "#e86f51",
-          "b": "#2b130e",
+          "r": 5,
+          "a": "#6ee7ff",
+          "b": "#0b2026",
           "ty": "剧集",
           "kind": "剧集",
           "rg": "日韩",
-          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937343317.jpg",
+          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2936470628.jpg",
           "backdrop": "",
-          "w": "2026 / 韩国 / 惊悚 犯罪 / 朴昭妍 / 裴贤圣 车康允"
+          "w": "2026 / 日本 韩国 中国香港 / 剧情 悬疑 / 加藤裕将 / 坂口健太郎 李准基"
         },
         {
           "id": "db_37071110",
@@ -721,34 +736,19 @@
           "w": "2026 / 韩国 / 爱情 奇幻 古装 / 赵秀沅 / 申敏儿 朱智勋"
         },
         {
-          "id": "db_38230782",
-          "t": "绑架游戏",
+          "id": "db_37441663",
+          "t": "代考风暴",
           "y": 2026,
           "d": "2026",
-          "r": 5.1,
-          "a": "#6ee7ff",
-          "b": "#0b2026",
+          "r": 7.6,
+          "a": "#e86f51",
+          "b": "#2b130e",
           "ty": "剧集",
           "kind": "剧集",
           "rg": "日韩",
-          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2936470628.jpg",
+          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937343317.jpg",
           "backdrop": "",
-          "w": "2026 / 日本 韩国 中国香港 / 剧情 悬疑 / 加藤裕将 / 坂口健太郎 李准基"
-        },
-        {
-          "id": "db_37214286",
-          "t": "中头奖还是要上班",
-          "y": 2026,
-          "d": "2026",
-          "r": 8,
-          "a": "#6ee7ff",
-          "b": "#0b2026",
-          "ty": "剧集",
-          "kind": "剧集",
-          "rg": "日韩",
-          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2935403473.jpg",
-          "backdrop": "",
-          "w": "2026 / 韩国 / 剧情 喜剧 / 尹英彬 / 李浚赫 徐现宇"
+          "w": "2026 / 韩国 / 惊悚 犯罪 / 朴昭妍 / 裴贤圣 车康允"
         }
       ]
     },
@@ -772,6 +772,34 @@
           "w": "2026 / 中国大陆 / 剧情 动作 动画 武侠 古装 / 赵勇 马华 / 余昌宇 贺文潇"
         },
         {
+          "id": "db_37923549",
+          "t": "FX战士久留美",
+          "y": 2026,
+          "d": "2026",
+          "r": 8,
+          "a": "#ff8c42",
+          "b": "#2b1608",
+          "ty": "剧集",
+          "kind": "动画",
+          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2935924656.jpg",
+          "backdrop": "",
+          "w": "2026 / 日本 / 动画 / 小川优树 / 铃木爱奈 濑户麻沙美"
+        },
+        {
+          "id": "db_36645838",
+          "t": "第一序列 第二季",
+          "y": 2026,
+          "d": "2026",
+          "r": 0,
+          "a": "#6ee7ff",
+          "b": "#0b2026",
+          "ty": "剧集",
+          "kind": "动画",
+          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2938360963.jpg",
+          "backdrop": "",
+          "w": "2026 / 中国大陆 / 动画 / 于斌 刘禹辰 / 苏尚卿 李诗萌"
+        },
+        {
           "id": "db_37813694",
           "t": "愚者之夜",
           "y": 2026,
@@ -786,32 +814,18 @@
           "w": "2026 / 日本 / 剧情 科幻 动画 / 汤川敦之 / 内山昂辉 寿美菜子"
         },
         {
-          "id": "db_36645838",
-          "t": "第一序列 第二季",
+          "id": "db_37426245",
+          "t": "药屋少女的呢喃 第三季",
           "y": 2026,
           "d": "2026",
-          "r": 0,
+          "r": 8.2,
           "a": "#6ee7ff",
           "b": "#0b2026",
           "ty": "剧集",
           "kind": "动画",
-          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2938360963.jpg",
+          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2934974126.jpg",
           "backdrop": "",
-          "w": "2026 / 中国大陆 / 动画 / 于斌 / 苏尚卿 李诗萌"
-        },
-        {
-          "id": "db_37923549",
-          "t": "FX战士久留美",
-          "y": 2026,
-          "d": "2026",
-          "r": 8,
-          "a": "#ff8c42",
-          "b": "#2b1608",
-          "ty": "剧集",
-          "kind": "动画",
-          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2935924656.jpg",
-          "backdrop": "",
-          "w": "2026 / 日本 / 动画 / 小川优树 / 铃木爱奈 濑户麻沙美"
+          "w": "2026 / 日本 / 动画 / 笔坂明规 / 悠木碧 大冢刚央"
         },
         {
           "id": "db_37421775",
@@ -842,34 +856,6 @@
           "w": "2026 / 中国大陆 / 动画 奇幻 / 陈柏亦 王剑 / 魏一凡 荆俊威"
         },
         {
-          "id": "db_37352866",
-          "t": "黑色五叶草 第二季",
-          "y": 2026,
-          "d": "2026",
-          "r": 9,
-          "a": "#ffd27a",
-          "b": "#29200b",
-          "ty": "剧集",
-          "kind": "动画",
-          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2936199034.jpg",
-          "backdrop": "",
-          "w": "2026 / 日本 / 动画 奇幻 冒险 / 种村绫隆 / 梶原岳人 岛崎信长"
-        },
-        {
-          "id": "db_37937084",
-          "t": "你好、我是受心上人所托来做恋爱药的魔女。",
-          "y": 2026,
-          "d": "2026",
-          "r": 7.4,
-          "a": "#7ae582",
-          "b": "#0d2412",
-          "ty": "剧集",
-          "kind": "动画",
-          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2935817685.jpg",
-          "backdrop": "",
-          "w": "2026 / 日本 / 爱情 动画 奇幻 / 草川启造 / 小松未可子 阿座上洋平"
-        },
-        {
           "id": "db_38540867",
           "t": "冰之城墙 第2季",
           "y": 2026,
@@ -884,18 +870,32 @@
           "w": "2026 / 日本 / 喜剧 爱情 动画 / 万球 / 永濑安奈 和泉风花"
         },
         {
-          "id": "db_37426245",
-          "t": "药屋少女的呢喃 第三季",
+          "id": "db_37352866",
+          "t": "黑色五叶草 第二季",
           "y": 2026,
           "d": "2026",
-          "r": 8.3,
-          "a": "#6ee7ff",
-          "b": "#0b2026",
+          "r": 9,
+          "a": "#ffd27a",
+          "b": "#29200b",
           "ty": "剧集",
           "kind": "动画",
-          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2934974126.jpg",
+          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2936199034.jpg",
           "backdrop": "",
-          "w": "2026 / 日本 / 动画 / 笔坂明规 / 悠木碧 大冢刚央"
+          "w": "2026 / 日本 / 动画 奇幻 冒险 / 种村绫隆 / 梶原岳人 岛崎信长"
+        },
+        {
+          "id": "db_37660601",
+          "t": "镇魂街 第五季",
+          "y": 2026,
+          "d": "2026",
+          "r": 0,
+          "a": "#ff6b8b",
+          "b": "#2b0f18",
+          "ty": "剧集",
+          "kind": "动画",
+          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937712487.jpg",
+          "backdrop": "",
+          "w": "2026 / 中国大陆 / 动作 动画 奇幻 / 尹嘉庚 / 郭盛 黎筱濛"
         }
       ]
     },
@@ -904,6 +904,20 @@
       "name": "一周口碑榜",
       "sub": "豆瓣每周精选",
       "items": [
+        {
+          "id": "db_37854570",
+          "t": "以他人之名",
+          "y": 2026,
+          "d": "2026",
+          "r": 8.5,
+          "a": "#ff6b8b",
+          "b": "#2b0f18",
+          "ty": "电影",
+          "kind": "电影",
+          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2938352566.jpg",
+          "backdrop": "",
+          "w": "2026 / 西班牙 / 剧情 悬疑 惊悚 犯罪 / 奥里奥尔·保罗 / 爱德华·费尔南德斯 马里奥·卡萨斯"
+        },
         {
           "id": "db_38643086",
           "t": "一切如你所见",
@@ -917,34 +931,6 @@
           "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2936729175.jpg",
           "backdrop": "",
           "w": "2026 / 美国 / 纪录片 犯罪 / 内森·菲尔德 兰斯·奥本海姆 / 伊丽莎白·霍姆斯 内森·菲尔德"
-        },
-        {
-          "id": "db_38617828",
-          "t": "附带伤亡",
-          "y": 2026,
-          "d": "2026",
-          "r": 8.4,
-          "a": "#6ee7ff",
-          "b": "#0b2026",
-          "ty": "电影",
-          "kind": "电影",
-          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2936133407.jpg",
-          "backdrop": "",
-          "w": "2026 / 英国 美国 / 纪录片 / 尤瓦尔·亚伯拉罕 拉谢尔·瑟尔 / 尤瓦尔·亚伯拉罕"
-        },
-        {
-          "id": "db_37168181",
-          "t": "峡湾",
-          "y": 2026,
-          "d": "2026",
-          "r": 8,
-          "a": "#5ea8ff",
-          "b": "#0d1b2a",
-          "ty": "电影",
-          "kind": "电影",
-          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2935830446.jpg",
-          "backdrop": "",
-          "w": "2026 / 罗马尼亚 法国 挪威 丹麦 芬兰 瑞典 / 剧情 惊悚 / 克里斯蒂安·蒙吉 / 塞巴斯蒂安·斯坦 雷娜特·赖因斯夫"
         },
         {
           "id": "db_37199698",
@@ -961,11 +947,39 @@
           "w": "2026 / 英国 / 喜剧 奇幻 / 西蒙·海琳德 / 夏洛特·里奇 基尔·史密斯·拜诺"
         },
         {
+          "id": "db_37168181",
+          "t": "峡湾",
+          "y": 2026,
+          "d": "2026",
+          "r": 8,
+          "a": "#5ea8ff",
+          "b": "#0d1b2a",
+          "ty": "电影",
+          "kind": "电影",
+          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2935830446.jpg",
+          "backdrop": "",
+          "w": "2026 / 罗马尼亚 法国 挪威 丹麦 芬兰 瑞典 / 剧情 惊悚 / 克里斯蒂安·蒙吉 / 塞巴斯蒂安·斯坦 雷娜特·赖因斯夫"
+        },
+        {
+          "id": "db_38617828",
+          "t": "附带伤亡",
+          "y": 2026,
+          "d": "2026",
+          "r": 8.4,
+          "a": "#6ee7ff",
+          "b": "#0b2026",
+          "ty": "电影",
+          "kind": "电影",
+          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2936133407.jpg",
+          "backdrop": "",
+          "w": "2026 / 英国 美国 / 纪录片 / 尤瓦尔·亚伯拉罕 拉谢尔·瑟尔 / 尤瓦尔·亚伯拉罕"
+        },
+        {
           "id": "db_37154591",
           "t": "泥面人",
           "y": 2026,
           "d": "2026",
-          "r": 7.6,
+          "r": 7.5,
           "a": "#5ea8ff",
           "b": "#0d1b2a",
           "ty": "电影",
@@ -973,6 +987,20 @@
           "poster": "/api/img?url=https%3A%2F%2Fimg2.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937582871.jpg",
           "backdrop": "",
           "w": "2026 / 美国 / 科幻 惊悚 恐怖 犯罪 / 詹姆斯·瓦特金斯 / 汤姆·里斯·哈里斯 娜奥米·阿基"
+        },
+        {
+          "id": "db_37296217",
+          "t": "错觉而已",
+          "y": 2026,
+          "d": "2026",
+          "r": 7.8,
+          "a": "#b28cff",
+          "b": "#1b112e",
+          "ty": "电影",
+          "kind": "电影",
+          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2936117847.jpg",
+          "backdrop": "",
+          "w": "2026 / 法国 / 剧情 喜剧 / 埃里克·托莱达诺 奥利维埃·纳卡什 / 西蒙·鲍伯利 路易·加瑞尔"
         },
         {
           "id": "db_37487816",
@@ -1003,46 +1031,18 @@
           "w": "2026 / 美国 英国 / 剧情 爱情 奇幻 / 埃莉诺·威尔逊 亚历克斯·休斯顿·费希尔 / 奥利维娅·科尔曼 亚历山大·斯卡斯加德"
         },
         {
-          "id": "db_37305697",
-          "t": "蚊子杯：最后一役",
+          "id": "db_36885904",
+          "t": "我演洛奇",
           "y": 2026,
           "d": "2026",
-          "r": 7.3,
-          "a": "#ffd27a",
-          "b": "#29200b",
+          "r": 7.7,
+          "a": "#6ee7ff",
+          "b": "#0b2026",
           "ty": "电影",
           "kind": "电影",
-          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2935699033.jpg",
+          "poster": "/api/img?url=https%3A%2F%2Fimg2.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2938331801.jpg",
           "backdrop": "",
-          "w": "2026 / 美国 / 剧情 历史 战争 / 彼得·博格 / 尼古拉斯·加利齐纳 比尔·斯卡斯加德"
-        },
-        {
-          "id": "db_37039108",
-          "t": "地母",
-          "y": 2025,
-          "d": "2025",
-          "r": 7.1,
-          "a": "#7ae582",
-          "b": "#0d2412",
-          "ty": "电影",
-          "kind": "电影",
-          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2925709618.jpg",
-          "backdrop": "",
-          "w": "2025 / 马来西亚 中国香港 沙特阿拉伯 中国台湾 意大利 / 剧情 / 张吉安 / 范冰冰 许恩怡"
-        },
-        {
-          "id": "db_37824195",
-          "t": "疯了！我女友是女性主义者",
-          "y": 2026,
-          "d": "2026",
-          "r": 6.8,
-          "a": "#ff6b8b",
-          "b": "#2b0f18",
-          "ty": "电影",
-          "kind": "电影",
-          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937986758.jpg",
-          "backdrop": "",
-          "w": "2026 / 日本 / 剧情 / 小林启一 / 永野芽郁 木户大圣"
+          "w": "2026 / 美国 / 剧情 传记 / 彼得·法雷里 / 安东尼·伊波利托 安娜索菲亚·罗伯"
         }
       ]
     }
@@ -1058,10 +1058,10 @@
     },
     {
       "id": "ed_mood_2",
-      "badge": "🌙 周四放映指南",
-      "title": "周四晚上的电子布洛芬：3 部看完心情变轻的片",
+      "badge": "🌙 周五放映指南",
+      "title": "周五晚上的电子布洛芬：3 部看完心情变轻的片",
       "sub": "零压力下饭与情绪充电",
-      "query": "适合周四晚上放松解压、节奏轻快、画面治愈的高分电影或剧集",
+      "query": "适合周五晚上放松解压、节奏轻快、画面治愈的高分电影或剧集",
       "accent": "#5ea8ff"
     },
     {
@@ -1085,9 +1085,9 @@
     },
     {
       "emoji": "🎬",
-      "label": "周四片单",
+      "label": "周五片单",
       "sub": "今日专属氛围",
-      "query": "适合周四看的氛围感强、口碑在线的电影",
+      "query": "适合周五看的氛围感强、口碑在线的电影",
       "bg": "linear-gradient(135deg,#1d2d44,#0b1320)",
       "hot": true,
       "slot": "any"
@@ -1095,7 +1095,7 @@
   ],
   "placeholders": [
     "像《复仇者联盟5》一样停不下来的反转悬疑",
-    "周四晚上的电子布洛芬轻喜剧",
+    "周五晚上的电子布洛芬轻喜剧",
     "近期豆瓣口碑爆棚、后劲极大的佳片",
     "除了《悲惨世界》，再来部冷门高分片"
   ]
