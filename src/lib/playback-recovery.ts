@@ -153,3 +153,63 @@ export function describeHlsError(type: string, details: string): string {
       return type === HLS_ERROR_MEDIA ? '媒体解码错误' : `播放错误（${details || type}）`;
   }
 }
+
+/**
+ * 从 HTML 播放页中嗅探内嵌直链（.m3u8 / .mp4），配合 Referer: pageUrl 播放。
+ * 对应 SOURCE_MATCHING_AND_PLAYBACK_SPEC.md §8.2。
+ */
+export function extractStreamUrlFromHtml(html: string): string {
+  if (!html) return '';
+  const slice = html.slice(0, 81920);
+  const escaped = slice.replace(/\\\//g, '/');
+  const m3u8Match = /https?:\/\/[^"'\\\s<>]+?\.m3u8(?:\?[^"'\\\s<>]*)?/i.exec(escaped);
+  if (m3u8Match) return m3u8Match[0];
+  const mp4Match = /https?:\/\/[^"'\\\s<>]+?\.mp4(?:\?[^"'\\\s<>]*)?/i.exec(escaped);
+  return mp4Match ? mp4Match[0] : '';
+}
+
+/**
+ * 播放期线路/片源自动切源追踪器（防死循环，优先未试直链）。
+ */
+export class RouteFailoverTracker {
+  private triedRoutes = new Set<string>();
+  private triedSources = new Set<string>();
+
+  markRouteTried(sourceKey: string, routeIdx: number): void {
+    this.triedRoutes.add(`${sourceKey}::${routeIdx}`);
+  }
+
+  markSourceTried(sourceKey: string): void {
+    this.triedSources.add(sourceKey);
+  }
+
+  pickNextRoute<T extends { isDirect?: boolean }>(
+    sourceKey: string,
+    routes: T[],
+    preferDirect = true
+  ): number {
+    if (preferDirect) {
+      const directIdx = routes.findIndex(
+        (r, idx) => r.isDirect !== false && !this.triedRoutes.has(`${sourceKey}::${idx}`)
+      );
+      if (directIdx >= 0) return directIdx;
+    }
+    return routes.findIndex((_, idx) => !this.triedRoutes.has(`${sourceKey}::${idx}`));
+  }
+
+  pickNextSource<T extends { key: string; hasDirectRoute?: boolean }>(
+    sources: T[],
+    preferDirect = true
+  ): T | undefined {
+    if (preferDirect) {
+      const direct = sources.find((s) => s.hasDirectRoute !== false && !this.triedSources.has(s.key));
+      if (direct) return direct;
+    }
+    return sources.find((s) => !this.triedSources.has(s.key));
+  }
+
+  reset(): void {
+    this.triedRoutes.clear();
+    this.triedSources.clear();
+  }
+}

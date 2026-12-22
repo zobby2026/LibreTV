@@ -98,6 +98,13 @@ export interface SiliconTrailerRef {
   key: string;
 }
 
+export interface SiliconSeasonInfo {
+  seasonNumber: number;
+  name: string;
+  episodeCount: number;
+  airDate: string;
+}
+
 export interface SiliconMovieDetails {
   id: string;
   type: 'movie' | 'tv';
@@ -105,6 +112,10 @@ export interface SiliconMovieDetails {
   title: string;
   originalName: string;
   otherNames: string[];
+  isVariety: boolean;
+  seasons: SiliconSeasonInfo[];
+  episodeCount: number;
+  totalEpisodeCount: number;
   tagline: string;
   overview: string;
   rating: number;
@@ -383,6 +394,38 @@ export function normalizeSiliconDetails(
     : [];
 
   const ratings = parseRatings(obj.ratings);
+  const genreIds = Array.isArray(obj.genreIDs)
+    ? obj.genreIDs.map((g) => Number(g)).filter((n) => Number.isFinite(n))
+    : Array.isArray(obj.genreItems)
+      ? obj.genreItems
+          .map((g) => Number((g as Record<string, unknown>)?.id))
+          .filter((n) => Number.isFinite(n))
+      : [];
+  const isVariety =
+    genreIds.includes(10764) ||
+    genreIds.includes(10767) ||
+    genres.some((g) => /综艺|真人秀|脱口秀|Reality|Talk/i.test(g));
+
+  const seasonsRaw = Array.isArray(obj.seasons) ? obj.seasons : [];
+  const seasons: SiliconSeasonInfo[] = seasonsRaw
+    .map((entry) => {
+      if (!entry || typeof entry !== 'object') return null;
+      const s = entry as Record<string, unknown>;
+      const seasonNumber = Math.round(num(s.seasonNumber ?? s.season_number));
+      const episodeCount = Math.round(num(s.episodeCount ?? s.episode_count));
+      if (seasonNumber <= 0 || episodeCount <= 0) return null;
+      return {
+        seasonNumber,
+        name: str(s.name),
+        episodeCount,
+        airDate: str(s.airDate ?? s.air_date),
+      };
+    })
+    .filter((s): s is SiliconSeasonInfo => s !== null);
+
+  const totalEpisodeCount = seasons.reduce((sum, s) => sum + s.episodeCount, 0);
+  const episodeCount = Math.round(num(obj.episodeCount ?? obj.number_of_episodes)) || seasons[0]?.episodeCount || 0;
+
   const hasData = Boolean(
     title || overview || logo || heroPoster || rating > 0 || cast.length > 0 || Object.keys(ratings).length > 0
   );
@@ -394,6 +437,10 @@ export function normalizeSiliconDetails(
     title,
     originalName,
     otherNames,
+    isVariety,
+    seasons,
+    episodeCount,
+    totalEpisodeCount,
     tagline,
     overview,
     rating,
