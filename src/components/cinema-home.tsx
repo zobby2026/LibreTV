@@ -393,8 +393,8 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
       <header
         className={`fixed inset-x-0 top-0 z-30 transition-all duration-300 ${
           transparentHeader
-            ? 'border-b border-transparent bg-gradient-to-b from-[#08090b]/75 via-[#08090b]/30 to-transparent'
-            : 'border-b border-white/10 bg-[#08090b]/90 backdrop-blur-2xl'
+            ? 'bg-gradient-to-b from-[#08090b]/72 via-[#08090b]/28 to-transparent'
+            : 'bg-[#08090b]/82 backdrop-blur-2xl'
         }`}
       >
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 lg:h-16 lg:px-6">
