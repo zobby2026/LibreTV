@@ -318,7 +318,22 @@ function VodSourcesPanel() {
       <SourceForm
         visible={editing === '__new__'}
         onCancel={() => setEditing(null)}
-        onSubmit={(data) => {
+        onSubmit={async (data) => {
+          const isJsonSub = /\.json(?:[?#]|$)/i.test(data.url);
+          if (isJsonSub) {
+            try {
+              const { vodCount, liveCount, stats } = await syncSourceSubscription(data.url);
+              const detail = describeParseStats(stats, { includeSamples: false });
+              toast(
+                `已按聚合订阅解析：导入 ${vodCount} 个点播源、${liveCount} 个直播源${detail ? `；${detail}` : ''}`,
+                'success'
+              );
+              setEditing(null);
+            } catch (err) {
+              toast(err instanceof Error ? err.message : 'JSON 订阅解析失败，请确认格式或到「数据源订阅」添加', 'error');
+            }
+            return;
+          }
           store.addCustomApi(data);
           setEditing(null);
         }}
@@ -1306,7 +1321,7 @@ function SourceForm({
   visible: boolean;
   initial?: { key: string; name: string; url: string; detail?: string; isAdult?: boolean };
   onCancel: () => void;
-  onSubmit: (data: { name: string; url: string; detail?: string; isAdult?: boolean }) => void;
+  onSubmit: (data: { name: string; url: string; detail?: string; isAdult?: boolean }) => void | Promise<void>;
 }) {
   const [name, setName] = useState(initial?.name ?? '');
   const [url, setUrl] = useState(initial?.url ?? '');
@@ -1325,18 +1340,20 @@ function SourceForm({
 
   if (!visible) return null;
 
+  const isJsonSub = !initial && /\.json(?:[?#]|$)/i.test(url.trim());
+
   const submit = () => {
-    const n = name.trim();
+    const n = name.trim() || (isJsonSub ? hostnameOf(url.trim()) : '');
     const u = url.trim().replace(/\/+$/, '');
     if (!n || !u) {
-      toast('请输入 API 名称和链接', 'warning');
+      toast(isJsonSub ? '请输入订阅 JSON 链接' : '请输入 API 名称和链接', 'warning');
       return;
     }
     if (!validateSourceUrl(u)) {
       toast('API 链接需以 http:// 或 https:// 开头', 'warning');
       return;
     }
-    onSubmit({ name: n, url: u, detail: detail.trim() || undefined, isAdult });
+    void onSubmit({ name: n, url: u, detail: detail.trim() || undefined, isAdult });
   };
 
   return (
