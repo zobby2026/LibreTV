@@ -30,7 +30,7 @@ interface HeroCarouselProps {
   railRef: RefObject<HTMLDivElement | null>;
   onScrollRail: () => void;
   onSelectSlide: (idx: number) => void;
-  onPlay: (item: HeroSlideItem) => void;
+  onPlay?: (item: HeroSlideItem) => void;
   onOpenDetail: (item: HeroSlideItem) => void;
 }
 
@@ -51,7 +51,7 @@ function toHeroMedia(url?: string): string {
  * 映匣风格首页 Hero 大图轮播：
  * - 桌面端 72vh（最高 680px），移动端 68svh（最低 480px），首屏露出下方内容货架
  * - 双层自适应构图：有横版剧照全屏铺满；仅竖版海报时底层模糊氛围 + 上层居中完整展示
- * - 透明艺术字 TitleLogo -> 精简评分徽标 -> 元数据 -> 2 行纯简介 -> 立即播放 / 详情
+ * - 透明艺术字 TitleLogo -> 精简评分徽标 -> 元数据 -> 2 行纯简介 -> 查看详情
  * - 底部圆点/短线指示器，无空心大排名数字、无 AI 文案与决策卡按钮
  */
 export function HeroCarousel({
@@ -61,7 +61,6 @@ export function HeroCarousel({
   railRef,
   onScrollRail,
   onSelectSlide,
-  onPlay,
   onOpenDetail,
 }: HeroCarouselProps) {
   const slides = items.slice(0, 10);
@@ -217,24 +216,14 @@ export function HeroCarousel({
                   <div className="flex items-center gap-2.5">
                     <button
                       type="button"
-                      onClick={() => onPlay(m)}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-[#f3efe6] px-5 py-2 text-xs font-semibold text-[#08090b] transition hover:bg-white active:scale-95 lg:px-6 lg:py-2.5 lg:text-sm"
-                    >
-                      <svg className="h-3.5 w-3.5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M8 5v14l11-7z" />
-                      </svg>
-                      <span>立即播放</span>
-                    </button>
-                    <button
-                      type="button"
                       onClick={() => onOpenDetail(m)}
-                      className="glass inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs text-white/90 transition hover:bg-white/15 active:scale-95 lg:px-5 lg:py-2.5 lg:text-sm"
+                      className="glass inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-xs font-medium text-[#f3efe6] transition hover:bg-white/15 active:scale-95 lg:px-6 lg:py-2.5 lg:text-sm"
                     >
                       <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true">
                         <circle cx="12" cy="12" r="9" />
                         <path strokeLinecap="round" d="M12 11v5M12 8h.01" />
                       </svg>
-                      <span>详情</span>
+                      <span>查看详情</span>
                     </button>
                   </div>
                 </div>
