@@ -35,7 +35,6 @@ import {
   db,
 } from '@/lib/db';
 import { cn } from '@/lib/utils';
-import { DecisionCard } from '@/components/decision-card';
 
 /**
  * 播放页（新版影展暗黑玻璃风格）：
@@ -424,16 +423,6 @@ function WatchContent() {
                   };
                 }}
               />
-
-              {/* 30 秒 AI 决策卡（三层缓存直出） */}
-              {videoTitle && videoTitle !== '未知视频' && (
-                <DecisionCard
-                  title={videoTitle}
-                  year={detailQuery.data?.videoInfo?.year}
-                  overview={detailQuery.data?.videoInfo?.desc}
-                  compact
-                />
-              )}
             </div>
           </div>
 
