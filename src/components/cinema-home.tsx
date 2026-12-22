@@ -5,76 +5,40 @@ import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/client-api';
 import { aggregateResults, type AggregatedGroup } from '@/lib/aggregate-results';
-import { catalog, flattenCatalog, type CatalogEditorial, type CatalogItem, type CatalogMood } from '@/lib/catalog';
+import { catalog, type CatalogItem } from '@/lib/catalog';
 import { clearAllHistory } from '@/lib/db';
-import { classifySearchIntent, normalizeDirectTitle } from '@/lib/search-intent';
+import { normalizeDirectTitle } from '@/lib/search-intent';
 import { isInDisabledSubscription, isSourceDisabled, resolveSource, useAppStore } from '@/lib/store';
 import { buildWatchUrl, validateSourceUrl } from '@/lib/utils';
-import { fetchDecisionCardCached, getCachedDecisionCard, type DecisionCardData } from '@/lib/decision-card-cache';
-import {
-  getNextEditionNumber,
-  matchCuratePreset,
-  type CurateMeta,
-  type CuratePick,
-  type CuratorNotes,
-} from '@/lib/curate-presets';
 import { useAuth } from './auth';
-import { calibrateAccentColor, toSiliconMovie, type SiliconHomePayload, type SiliconMovieItem } from '@/lib/silicon';
+import {
+  calibrateAccentColor,
+  toSiliconMovie,
+  type SiliconHomePayload,
+  type SiliconMovieItem,
+  type SiliconRatings,
+} from '@/lib/silicon';
 import { BrandMark, BrandWordmark } from './brand-mark';
-import { CinemaImg } from './cinema-img';
 import { ContinueWatching } from './continue-watching';
-import { HeroCarousel } from './hero-carousel';
-import { MovieDetailModal } from './movie-detail-modal';
-import type { StageMovieStatus } from './curate-stage';
 import type { DirectSourceFailure } from './direct-search-panel';
-import type { FestivalMovieItem } from './festival-result';
+import { HeroCarousel, type HeroSlideItem } from './hero-carousel';
+import { MovieDetailModal } from './movie-detail-modal';
+import { SiliconPosterCard } from './silicon-poster-card';
 import { useToast } from './toast';
 import type { SearchResultItem, SourceConfig } from '@/lib/types';
 
-/** 重组件按需懒加载：点击设置、长按看卡或发起搜索后才加载对应 JS chunk，大幅缩小首屏体积 */
-const CurateStage = dynamic(() => import('./curate-stage').then((m) => m.CurateStage), { ssr: false });
-const FestivalResult = dynamic(() => import('./festival-result').then((m) => m.FestivalResult), { ssr: false });
+/** 重组件按需懒加载，缩小首屏体积 */
 const DirectSearchPanel = dynamic(() => import('./direct-search-panel').then((m) => m.DirectSearchPanel), { ssr: false });
 const AccountPanel = dynamic(() => import('./account-panel').then((m) => m.AccountPanel), { ssr: false });
-const AiConfigDialog = dynamic(() => import('./ai-config-dialog').then((m) => m.AiConfigDialog), { ssr: false });
 const SourceManagerDrawer = dynamic(() => import('./source-manager').then((m) => m.SourceManagerDrawer), { ssr: false });
-
-const BASE_MOODS: CatalogMood[] = [
-  { emoji: '🌧️', label: '深夜 emo', sub: '孤独与治愈', query: '适合深夜一个人看、情绪细腻且有治愈感的文艺电影', bg: 'linear-gradient(135deg,#1e293b,#0f172a)', slot: 'night' },
-  { emoji: '🍜', label: '午休下饭', sub: '轻快不费脑', query: '适合吃饭时看、节奏轻快有趣不费脑的下饭剧或喜剧', bg: 'linear-gradient(135deg,#451a03,#1c1917)', slot: 'noon' },
-  { emoji: '🤯', label: '烧脑反转', sub: '高能悬疑', query: '结局反转惊艳、逻辑严密的高能悬疑烧脑电影或短剧', bg: 'linear-gradient(135deg,#312e81,#0f172a)', slot: 'any' },
-  { emoji: '🍿', label: '周末狂欢', sub: '大屏爽片', query: '适合周末晚上窝在沙发上看的节奏爽快高分大片', bg: 'linear-gradient(135deg,#064e3b,#022c22)', slot: 'weekend' },
-  { emoji: '💎', label: '高分冷门', sub: '私藏佳片', query: '豆瓣8.2分以上冷门小众、质感高级的私藏佳片', bg: 'linear-gradient(135deg,#4c1d95,#1e1b4b)', slot: 'any' },
-  { emoji: '😂', label: '爆笑解压', sub: '电子布洛芬', query: '笑点密集、不尴尬、看完烦恼清空的高分喜剧片', bg: 'linear-gradient(135deg,#713f12,#1c1917)', slot: 'weekend' },
-  { emoji: '💔', label: '痛快哭一场', sub: '后劲极大', query: '情感真挚克制、让人忍不住流泪且后劲极大的催泪佳作', bg: 'linear-gradient(135deg,#4c0519,#1c0a12)', slot: 'night' },
-  { emoji: '🚀', label: '科幻奇观', sub: '脑洞宇宙', query: '想象力惊人、视听震撼的高分硬核科幻电影', bg: 'linear-gradient(135deg,#0c4a6e,#082032)', slot: 'any' },
-  { emoji: '🔍', label: '硬核探案', sub: '抽丝剥茧', query: '抽丝剥茧、细节拉满的高分犯罪推理探案剧或电影', bg: 'linear-gradient(135deg,#1e3a5f,#0b1320)', slot: 'any' },
-  { emoji: '🌸', label: '温柔日常', sub: '慢节奏治愈', query: '画面干净温柔、讲述生活微光的日系或华语治愈片', bg: 'linear-gradient(135deg,#500724,#1f1024)', slot: 'noon' },
-  { emoji: '🎞️', label: '复古港风', sub: '黄金年代', query: '氛围浓郁、光影迷人的经典港片或怀旧年代佳作', bg: 'linear-gradient(135deg,#3f2e18,#18120b)', slot: 'night' },
-  { emoji: '🛋️', label: '懒人放空', sub: '无脑放松', query: '不需要动脑、轻松愉快、适合躺平放空看的剧或电影', bg: 'linear-gradient(135deg,#134e4a,#071e1c)', slot: 'weekend' },
-];
-
-const PLACEHOLDERS = [
-  '想看一部看完不想说话的片',
-  '适合周末晚上边吃外卖边看的轻喜剧',
-  '像《黑镜》一样细思极恐的反转剧',
-  '雨夜、爵士乐与孤独灵魂的文艺片',
-];
-
-const PALETTE = [
-  '#e86f51', '#5ea8ff', '#f4a261', '#b28cff', '#4ecdc4',
-  '#ff6b8b', '#ffd27a', '#7ae582', '#ff8c42', '#6ee7ff',
-];
 
 const FASTEST_SOURCES_KEY = 'libretv_fastest_sources';
 const SOURCE_TIMEOUT_MS = 3000;
 
-type HitItem = FestivalMovieItem;
+type DisplayCatalogItem = CatalogItem & { ratings?: SiliconRatings };
+type DisplayBoard = { id: string; name: string; sub: string; items: DisplayCatalogItem[] };
 
-const CATALOG_FLAT = flattenCatalog(catalog);
-const CATALOG_TITLE_SET = new Set(CATALOG_FLAT.flatMap((m) => [m.t, m.t.toLowerCase()]));
-
-function siliconMovieToCatalogItem(m: SiliconMovieItem): CatalogItem {
+function siliconMovieToCatalogItem(m: SiliconMovieItem): DisplayCatalogItem {
   return {
     id: m.id,
     t: m.title,
@@ -88,60 +52,9 @@ function siliconMovieToCatalogItem(m: SiliconMovieItem): CatalogItem {
     backdrop: m.backdrop || undefined,
     logo: m.logo || undefined,
     w: m.overview,
-    ai: m.aiIntro,
     accentColor: m.accentColor,
     accentRgb: m.accentRgb,
-  };
-}
-
-function hashColor(seed: string): string {
-  let h = 0;
-  for (let i = 0; i < seed.length; i += 1) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
-  return PALETTE[h % PALETTE.length];
-}
-
-/** 列表/瀑布流统一降载为 w342，严禁加载 original 原图 */
-function toListPoster(url?: string): string {
-  if (!url) return '';
-  return url
-    .replace('/api/img/original/', '/api/img/w342/')
-    .replace('/api/img/w500/', '/api/img/w342/')
-    .replace('/api/img/w780/', '/api/img/w342/');
-}
-
-/** 轮播/详情氛围图最多加载 w780，严禁 original 原图 */
-function toHeroMedia(url?: string): string {
-  if (!url) return '';
-  return url.replace('/api/img/original/', '/api/img/w780/');
-}
-
-/** 根据片名优先匹配片库内 TMDB/豆瓣反代海报，未命中则走 /api/proxy-img 转 HTTPS 防裂图 */
-function resolveSafeMedia(title: string, rawPic?: string): { poster: string; backdrop?: string; a: string } {
-  const cleanTitle = title.trim();
-  const matched =
-    CATALOG_FLAT.find((m) => m.t === cleanTitle) ||
-    CATALOG_FLAT.find((m) => m.t.includes(cleanTitle) || cleanTitle.includes(m.t));
-
-  if (matched) {
-    return {
-      poster: toListPoster(matched.poster),
-      backdrop: toHeroMedia(matched.backdrop || matched.poster),
-      a: matched.a || hashColor(cleanTitle),
-    };
-  }
-
-  let poster = '';
-  if (rawPic) {
-    if (rawPic.startsWith('/api/')) {
-      poster = toListPoster(rawPic);
-    } else if (/^https?:\/\//i.test(rawPic)) {
-      poster = `/api/proxy-img?url=${encodeURIComponent(rawPic)}`;
-    }
-  }
-  return {
-    poster,
-    backdrop: poster,
-    a: hashColor(cleanTitle),
+    ratings: m.ratings,
   };
 }
 
@@ -176,18 +89,31 @@ function sortSourcesBySpeed(sources: SourceConfig[]): SourceConfig[] {
   });
 }
 
-/** 全端响应式 AI 影展（手机底部 Dock + 电脑顶部导航与宽屏适配）。 */
+/** 映匣风格全端响应式首页（桌面顶部导航 + 横向海报货架 + 手机底部 Dock） */
 export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'library' }) {
   const router = useRouter();
   const { user, verified, isAdmin, openLogin, logout } = useAuth();
   const { toast } = useToast();
-  const [hero, setHero] = useState<CatalogItem[]>(() => catalog.hero || []);
-  const [boards, setBoards] = useState(() => catalog.boards || []);
+
+  const [hero, setHero] = useState<DisplayCatalogItem[]>(() => catalog.hero || []);
+  const [boards, setBoards] = useState<DisplayBoard[]>(() => catalog.boards || []);
   const [tab, setTab] = useState<'home' | 'library' | 'live'>(initialTab);
   const [heroIdx, setHeroIdx] = useState(0);
-  const [fullBoard, setFullBoard] = useState<(typeof boards)[number] | null>(null);
+  const [fullBoard, setFullBoard] = useState<DisplayBoard | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
+  const [sourceOpen, setSourceOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [mountedPanels, setMountedPanels] = useState({ source: false, account: false });
+
+  useEffect(() => {
+    if (sourceOpen) setMountedPanels((p) => (p.source ? p : { ...p, source: true }));
+  }, [sourceOpen]);
+  useEffect(() => {
+    if (accountOpen) setMountedPanels((p) => (p.account ? p : { ...p, account: true }));
+  }, [accountOpen]);
+
+  // 拉取映匣元数据 Worker 实时首页榜单与 Hero
   useEffect(() => {
     let cancelled = false;
     void fetch('/api/silicon/home')
@@ -215,63 +141,22 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
       cancelled = true;
     };
   }, []);
-  const [sourceOpen, setSourceOpen] = useState(false);
-  const [accountOpen, setAccountOpen] = useState(false);
-  const [aiConfigOpen, setAiConfigOpen] = useState(false);
-  const [mountedPanels, setMountedPanels] = useState({ source: false, account: false });
-  useEffect(() => {
-    if (sourceOpen) setMountedPanels((p) => (p.source ? p : { ...p, source: true }));
-  }, [sourceOpen]);
-  useEffect(() => {
-    if (accountOpen) setMountedPanels((p) => (p.account ? p : { ...p, account: true }));
-  }, [accountOpen]);
+
+  // 单框直搜状态
   const [query, setQuery] = useState('');
-  const [searchViewMode, setSearchViewMode] = useState<'ai' | 'direct'>('ai');
+  const [searchOpen, setSearchOpen] = useState(false);
   const [directLoading, setDirectLoading] = useState(false);
   const [directSettled, setDirectSettled] = useState(0);
   const [directGroups, setDirectGroups] = useState<AggregatedGroup[]>([]);
   const [directFailures, setDirectFailures] = useState<DirectSourceFailure[]>([]);
   const directRunId = useRef(0);
-  const activePlaceholders = useMemo(() => {
-    const list = catalog.placeholders;
-    return Array.isArray(list) && list.length > 0 ? list : PLACEHOLDERS;
-  }, []);
-  const [placeholder, setPlaceholder] = useState(activePlaceholders[0]);
-  const currentFullPlaceholderRef = useRef(activePlaceholders[0]);
-  const railRef = useRef<HTMLDivElement>(null);
-  const [quick, setQuick] = useState<CatalogItem | null>(null);
-  const [quickCard, setQuickCard] = useState<DecisionCardData | null>(null);
-  const [quickLoading, setQuickLoading] = useState(false);
-  const longTimer = useRef<number | null>(null);
-  const longPressed = useRef(false);
-
-  const defaultPreset = useMemo(() => matchCuratePreset(''), []);
-  const [scrolled, setScrolled] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [stageActive, setStageActive] = useState(false);
-  const [searchStep, setSearchStep] = useState(-1);
-  const [festivalEdition, setFestivalEdition] = useState(1);
-  const [festivalMeta, setFestivalMeta] = useState<CurateMeta>(() => ({
-    festivalTitle: defaultPreset.festivalTitle,
-    subtitle: defaultPreset.subtitle,
-    themeColor: defaultPreset.themeColor,
-    tags: defaultPreset.tags,
-    totalCatalog: CATALOG_FLAT.length || 128,
-  }));
-  const [festivalNotes, setFestivalNotes] = useState<CuratorNotes>(defaultPreset.notes);
-  const [festivalCopy, setFestivalCopy] = useState({
-    openingLine: defaultPreset.openingLine,
-    withdrawLine: defaultPreset.withdrawLine,
-  });
-  const [festivalAccent, setFestivalAccent] = useState<string | null>(null);
-  const [stageMovies, setStageMovies] = useState<StageMovieStatus[]>([]);
-  const [pickedCount, setPickedCount] = useState(5);
-  const [results, setResults] = useState<HitItem[]>([]);
-  const [filteredOut, setFilteredOut] = useState<string[]>([]);
-  const curateRunId = useRef(0);
+  const directAbortRef = useRef<AbortController | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [active, setActive] = useState<CatalogItem | HitItem | null>(null);
+  const [scrolled, setScrolled] = useState(false);
+  const railRef = useRef<HTMLDivElement>(null);
+
+  const [active, setActive] = useState<DisplayCatalogItem | null>(null);
   const [hits, setHits] = useState<SearchResultItem[]>([]);
   const [hitsLoading, setHitsLoading] = useState(false);
 
@@ -284,24 +169,32 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
   const updateSettings = useAppStore((s) => s.updateSettings);
   const liveCount = useAppStore((s) => s.liveEnvSources.length + s.liveSubscriptions.length);
 
-  const heroSlides = useMemo(() => hero.slice(0, 10).map(toSiliconMovie), [hero]);
+  const heroSlides = useMemo<HeroSlideItem[]>(
+    () =>
+      hero.slice(0, 10).map((item) => ({
+        ...toSiliconMovie(item),
+        ratings: item.ratings,
+      })),
+    [hero]
+  );
   const heroCount = heroSlides.length;
-  const searchLead = results[0];
-  const rawAccent = (searchOpen && (festivalAccent || searchLead?.a)) || heroSlides[heroIdx]?.accentColor || '#e86f51';
-  const { accentColor: accent, accentRgb } = useMemo(() => {
-    if (!searchOpen && heroSlides[heroIdx]) {
+
+  // 仅驱动底层环境光晕 --hero-a，控件固定使用 CSS 中的 --a: #dba64a
+  const { accentColor: heroGlowHex, accentRgb: heroGlowRgb } = useMemo(() => {
+    const activeSlide = heroSlides[heroIdx];
+    if (activeSlide) {
       return {
-        accentColor: heroSlides[heroIdx].accentColor,
-        accentRgb: heroSlides[heroIdx].accentRgb,
+        accentColor: activeSlide.accentColor,
+        accentRgb: activeSlide.accentRgb,
       };
     }
-    return calibrateAccentColor(rawAccent);
-  }, [heroIdx, heroSlides, rawAccent, searchOpen]);
+    return calibrateAccentColor('#dba64a');
+  }, [heroIdx, heroSlides]);
 
   useEffect(() => {
-    document.documentElement.style.setProperty('--hero-a', accent);
-    document.documentElement.style.setProperty('--hero-a-rgb', accentRgb);
-  }, [accent, accentRgb]);
+    document.documentElement.style.setProperty('--hero-a', heroGlowHex);
+    document.documentElement.style.setProperty('--hero-a-rgb', heroGlowRgb);
+  }, [heroGlowHex, heroGlowRgb]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 36);
@@ -312,106 +205,13 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
 
   useEffect(() => {
     const id = window.setInterval(() => {
-      if (window.scrollY >= 60 || tab !== 'home' || searchOpen || !railRef.current || heroCount < 2) return;
+      if (window.scrollY >= 60 || tab !== 'home' || searchOpen || active || !railRef.current || heroCount < 2) return;
       const rail = railRef.current;
       const next = (heroIdx + 1) % heroCount;
       rail.scrollTo({ left: next * rail.clientWidth, behavior: 'smooth' });
-    }, 5000);
+    }, 6000);
     return () => window.clearInterval(id);
-  }, [heroIdx, heroCount, searchOpen, tab]);
-
-  useEffect(() => {
-    let sIdx = 0;
-    let cIdx = 0;
-    let deleting = false;
-    currentFullPlaceholderRef.current = activePlaceholders[0] || '';
-    const id = window.setInterval(() => {
-      if (query) return;
-      const target = activePlaceholders[sIdx] || activePlaceholders[0] || '';
-      currentFullPlaceholderRef.current = target;
-      if (!deleting) {
-        cIdx += 1;
-        setPlaceholder(target.slice(0, cIdx));
-        if (cIdx >= target.length) deleting = true;
-      } else {
-        cIdx -= 1;
-        setPlaceholder(target.slice(0, Math.max(0, cIdx)));
-        if (cIdx <= 0) {
-          deleting = false;
-          sIdx = (sIdx + 1) % activePlaceholders.length;
-          currentFullPlaceholderRef.current = activePlaceholders[sIdx];
-        }
-      }
-    }, 110);
-    return () => window.clearInterval(id);
-  }, [query, activePlaceholders]);
-
-  const [moodPage, setMoodPage] = useState(0);
-  const [selectedMoods, setSelectedMoods] = useState<CatalogMood[]>([]);
-  const [timeSlot, setTimeSlot] = useState<'noon' | 'night' | 'weekend' | 'any'>('any');
-
-  useEffect(() => {
-    const now = new Date();
-    const hour = now.getHours();
-    const day = now.getDay();
-    if (hour >= 11 && hour < 14) setTimeSlot('noon');
-    else if (hour >= 22 || hour < 4) setTimeSlot('night');
-    else if (day === 0 || day === 6 || (day === 5 && hour >= 18)) setTimeSlot('weekend');
-    else setTimeSlot('any');
-  }, []);
-
-  const moodPool = useMemo(() => {
-    const daily = catalog.moods || [];
-    const seen = new Set<string>();
-    const merged: CatalogMood[] = [];
-    for (const m of [...daily, ...BASE_MOODS]) {
-      if (seen.has(m.label)) continue;
-      seen.add(m.label);
-      merged.push(m);
-    }
-    if (timeSlot === 'any') return merged;
-    const matchIdx = merged.findIndex((m) => !m.hot && m.slot === timeSlot);
-    if (matchIdx <= 0) return merged;
-    const copy = [...merged];
-    const [picked] = copy.splice(matchIdx, 1);
-    copy.unshift(picked);
-    return copy;
-  }, [timeSlot]);
-
-  const visibleMoods = useMemo(() => {
-    const size = 5;
-    if (moodPool.length <= size) return moodPool;
-    const start = (moodPage * size) % moodPool.length;
-    const out: CatalogMood[] = [];
-    for (let i = 0; i < size; i += 1) {
-      out.push(moodPool[(start + i) % moodPool.length]);
-    }
-    return out;
-  }, [moodPool, moodPage]);
-
-  const toggleMood = (mood: CatalogMood) => {
-    setSelectedMoods((prev) => {
-      if (prev.some((m) => m.label === mood.label)) {
-        return prev.filter((m) => m.label !== mood.label);
-      }
-      if (prev.length >= 2) {
-        return [prev[1], mood];
-      }
-      return [...prev, mood];
-    });
-  };
-
-  const searchCombinedMoods = () => {
-    if (selectedMoods.length === 0) return;
-    const prompt =
-      selectedMoods.length === 1
-        ? selectedMoods[0].query || `${selectedMoods[0].label}（${selectedMoods[0].sub}）`
-        : `同时兼具「${selectedMoods[0].label}（${selectedMoods[0].sub}）」和「${selectedMoods[1].label}（${selectedMoods[1].sub}）」两种情绪氛围的高分影视`;
-    setSelectedMoods([]);
-    startSearch(prompt);
-  };
-
-  const feedItems = useMemo(() => buildFeedFlat(boards, hero, catalog.editorials), [boards, hero]);
+  }, [active, heroIdx, heroCount, searchOpen, tab]);
 
   const onHeroScroll = () => {
     const rail = railRef.current;
@@ -430,12 +230,9 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
     rail.scrollTo({ left: target * rail.clientWidth, behavior: 'smooth' });
   };
 
-  const directAbortRef = useRef<AbortController | null>(null);
-
   const startDirectSearch = (q: string) => {
     const text = normalizeDirectTitle(q).slice(0, 100);
     if (!text) return;
-    curateRunId.current += 1;
     const runId = ++directRunId.current;
     directAbortRef.current?.abort();
     const controller = new AbortController();
@@ -443,9 +240,6 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
 
     setQuery(text);
     setSearchOpen(true);
-    setStageActive(false);
-    setSearchViewMode('direct');
-    setFestivalAccent(null);
     setDirectLoading(true);
     setDirectSettled(0);
     setDirectGroups([]);
@@ -522,13 +316,13 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
       group.pic && /^https?:\/\//i.test(group.pic)
         ? `/api/proxy-img?url=${encodeURIComponent(group.pic)}`
         : group.pic || '';
-    const pseudoItem: CatalogItem = {
+    const pseudoItem: DisplayCatalogItem = {
       id: first ? `${first.sourceKey}_${first.vodId}` : group.key,
       t: group.name,
       y: Number(group.year) || 0,
       d: group.year || '',
       r: 0,
-      a: hashColor(group.name),
+      a: '#dba64a',
       b: '#0d0f14',
       ty: group.typeName || '影视',
       poster: safePoster,
@@ -540,177 +334,31 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
     setHitsLoading(false);
   };
 
-  const startSearch = (q: string) => {
-    const text = q.trim();
-    if (!text) return;
+  const openSearchOverlay = () => {
+    setSearchOpen(true);
+    window.setTimeout(() => searchInputRef.current?.focus(), 60);
+  };
+
+  const closeSearch = () => {
     directRunId.current += 1;
     directAbortRef.current?.abort();
     setDirectLoading(false);
-
-    const runId = ++curateRunId.current;
-    const preset = matchCuratePreset(text);
-    setQuery(text);
-    setSearchOpen(true);
-    setSearchViewMode('ai');
-    setStageActive(true);
-    setSearchStep(0);
-    setFestivalEdition(getNextEditionNumber());
-    setFestivalMeta({
-      festivalTitle: preset.festivalTitle,
-      subtitle: preset.subtitle,
-      themeColor: preset.themeColor,
-      tags: preset.tags,
-      totalCatalog: CATALOG_FLAT.length || 128,
-    });
-    setFestivalNotes(preset.notes);
-    setFestivalCopy({
-      openingLine: preset.openingLine,
-      withdrawLine: preset.withdrawLine,
-    });
-    setFestivalAccent(preset.themeColor);
-    setStageMovies([]);
-    setPickedCount(5);
-    setResults([]);
-    setFilteredOut([]);
-
-    void runCurate(text, selectedSources, yellowFilter, {
-      isStale: () => curateRunId.current !== runId,
-      onStep: (stepIdx) => setSearchStep((prev) => Math.max(prev, stepIdx)),
-      onMeta: (meta) => {
-        setFestivalMeta((prev) => ({
-          festivalTitle: meta.festivalTitle || prev.festivalTitle,
-          subtitle: meta.subtitle || prev.subtitle,
-          themeColor: meta.themeColor || prev.themeColor,
-          tags: meta.tags?.length ? meta.tags : prev.tags,
-          totalCatalog: meta.totalCatalog || prev.totalCatalog,
-        }));
-        if (meta.themeColor) setFestivalAccent(meta.themeColor);
-      },
-      onNotes: (notes) => setFestivalNotes(notes),
-      onPickedCount: (n) => setPickedCount(n),
-      onMovieStatus: (title, status) => {
-        setStageMovies((prev) => {
-          const idx = prev.findIndex((m) => m.title === title);
-          if (idx >= 0) {
-            const next = [...prev];
-            next[idx] = { title, status };
-            return next;
-          }
-          return [...prev, { title, status }];
-        });
-      },
-      onUpsertResult: (item) => {
-        setResults((prev) => {
-          const idx = prev.findIndex((p) => p.t === item.t);
-          if (idx >= 0) {
-            const next = [...prev];
-            next[idx] = item;
-            return next;
-          }
-          return [...prev, item].sort((a, b) => b.match - a.match);
-        });
-      },
-      onDone: (missing) => {
-        setFilteredOut(missing);
-        setSearchStep(4);
-      },
-    });
+    setSearchOpen(false);
   };
 
-  const triggerDirectSearch = (targetInput?: HTMLInputElement | null) => {
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
     const raw = query.trim();
     if (!raw) {
-      toast('请输入片名后搜片', 'info');
-      targetInput?.focus();
+      toast('请输入片名后搜索', 'info');
       return;
     }
     startDirectSearch(raw);
   };
 
-  const triggerAiSearch = () => {
-    const raw = query.trim();
-    if (raw) {
-      startSearch(raw);
-      return;
-    }
-    const sample = currentFullPlaceholderRef.current || activePlaceholders[0];
-    if (!sample) return;
-    setQuery(sample);
-    startSearch(sample);
-  };
-
-  const handleSearchSubmit = (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    const raw = query.trim();
-    if (!raw) {
-      triggerAiSearch();
-      return;
-    }
-    if (classifySearchIntent(raw, CATALOG_TITLE_SET) === 'direct') {
-      startDirectSearch(raw);
-    } else {
-      startSearch(raw);
-    }
-  };
-
-  const renderSearchBar = (options: {
-    formClassName: string;
-    innerClassName: string;
-    inputClassName: string;
-    buttonClassName: string;
-    inputRef?: React.RefObject<HTMLInputElement | null>;
-  }) => (
-    <form className={options.formClassName} onSubmit={handleSearchSubmit}>
-      <div className={options.innerClassName}>
-        <input
-          ref={options.inputRef}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={placeholder}
-          enterKeyHint="search"
-          aria-label="搜片名或让 AI 策展"
-          className={options.inputClassName}
-        />
-        <div className="flex shrink-0 items-center gap-1.5">
-          <button
-            type="button"
-            onClick={(e) => triggerDirectSearch(e.currentTarget.form?.querySelector('input'))}
-            className={`shrink-0 whitespace-nowrap border border-white/15 bg-white/[0.08] font-medium text-[#f3efe6] transition hover:bg-white/15 active:scale-95 ${options.buttonClassName}`}
-          >
-            正常搜片
-          </button>
-          <button
-            type="button"
-            onClick={triggerAiSearch}
-            className={`shrink-0 whitespace-nowrap font-medium text-[#08090b] transition hover:brightness-110 active:scale-95 ${options.buttonClassName}`}
-            style={{ background: 'var(--a)' }}
-          >
-            AI 搜片
-          </button>
-        </div>
-      </div>
-    </form>
-  );
-
-  const openQuick = (movie: CatalogItem) => {
-    setQuick(movie);
-    const cached = getCachedDecisionCard(movie.t, movie.y);
-    if (cached) {
-      setQuickCard(cached);
-      setQuickLoading(false);
-      return;
-    }
-    setQuickCard(null);
-    setQuickLoading(true);
-    void fetchDecisionCardCached({ title: movie.t, year: movie.y, overview: movie.w || '' })
-      .then((data) => { if (data?.p) setQuickCard(data); })
-      .finally(() => setQuickLoading(false));
-  };
-
-  const openDetail = async (movie: CatalogItem | HitItem) => {
+  const openDetail = async (movie: DisplayCatalogItem) => {
     setActive(movie);
-    setHits('hits' in movie ? movie.hits : []);
-    if ('hits' in movie && movie.hits.length) return;
+    setHits([]);
     setHitsLoading(true);
     try {
       const found = await searchTitleFast(movie.t, selectedSources, yellowFilter, {
@@ -723,127 +371,166 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
   };
 
   const play = (item: SearchResultItem) => {
-    router.push(buildWatchUrl({
-      sourceKey: item.sourceKey,
-      vodId: item.vodId,
-      title: item.name,
-      sourceUrl: item.sourceUrl,
-    }));
+    router.push(
+      buildWatchUrl({
+        sourceKey: item.sourceKey,
+        vodId: item.vodId,
+        title: item.name,
+        sourceUrl: item.sourceUrl,
+      })
+    );
   };
 
-  const closeSearch = () => {
-    curateRunId.current += 1;
-    directRunId.current += 1;
-    directAbortRef.current?.abort();
-    setDirectLoading(false);
-    setStageActive(false);
-    setSearchOpen(false);
-    setFestivalAccent(null);
-  };
-
-  const resetFestival = () => {
-    setQuery('');
-    window.setTimeout(() => searchInputRef.current?.focus(), 60);
-  };
-
-  const transparentDesktopHeader = tab === 'home' && !searchOpen && !scrolled;
+  const transparentHeader = tab === 'home' && !searchOpen && !scrolled;
 
   return (
     <div className="cinema-app relative min-h-screen pb-24 text-[#f3efe6] lg:pb-14">
       <div id="glow" aria-hidden="true" />
-      {/* 桌面端顶部导航栏：首页顶部时透明悬浮在海报上方，滚动后渐显深色毛玻璃 */}
+
+      {/* 顶部导航栏：桌面端完整导航 + 移动端精简顶栏（右上角搜索图标，不再压在海报底部） */}
       <header
-        className={`fixed inset-x-0 top-0 z-30 hidden transition-all duration-300 lg:block ${
-          transparentDesktopHeader
-            ? 'border-b border-transparent bg-gradient-to-b from-[#08090b]/75 via-[#08090b]/35 to-transparent'
-            : 'border-b border-white/10 bg-[#08090b]/88 backdrop-blur-2xl'
+        className={`fixed inset-x-0 top-0 z-30 transition-all duration-300 ${
+          transparentHeader
+            ? 'border-b border-transparent bg-gradient-to-b from-[#08090b]/75 via-[#08090b]/30 to-transparent'
+            : 'border-b border-white/10 bg-[#08090b]/90 backdrop-blur-2xl'
         }`}
       >
-        <div className="mx-auto flex h-16 max-w-7xl items-center gap-6 px-6">
-          <button
-            type="button"
-            onClick={() => { setSearchOpen(false); setTab('home'); }}
-            className="flex shrink-0 items-center gap-2.5 text-left transition-opacity hover:opacity-90"
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 lg:h-16 lg:px-6">
+          <div className="flex items-center gap-6">
+            <button
+              type="button"
+              onClick={() => {
+                setSearchOpen(false);
+                setTab('home');
+              }}
+              className="flex shrink-0 items-center gap-2.5 text-left transition-opacity hover:opacity-90"
+            >
+              <BrandMark className="h-7 w-7 shrink-0 lg:h-8 lg:w-8" />
+              <BrandWordmark className="text-[16px] lg:text-[17px]" />
+            </button>
+
+            <nav className="hidden items-center gap-1 text-sm lg:flex">
+              {([
+                { id: 'home', label: '发现' },
+                { id: 'library', label: '片库' },
+                { id: 'live', label: '直播' },
+              ] as const).map((nav) => (
+                <button
+                  key={nav.id}
+                  type="button"
+                  onClick={() => {
+                    setSearchOpen(false);
+                    if (nav.id === 'live' && liveCount > 0) {
+                      router.push('/live');
+                    } else {
+                      setTab(nav.id);
+                    }
+                  }}
+                  className={`rounded-full px-4 py-1.5 transition-colors ${
+                    tab === nav.id
+                      ? 'bg-white/12 font-medium text-[#f3efe6]'
+                      : 'text-white/60 hover:bg-white/5 hover:text-white'
+                  }`}
+                  style={tab === nav.id ? { color: 'var(--a)' } : undefined}
+                >
+                  {nav.label}
+                </button>
+              ))}
+            </nav>
+          </div>
+
+          {/* 桌面端单框搜索 */}
+          <form
+            onSubmit={handleSearchSubmit}
+            className="hidden w-full max-w-sm items-center gap-2 rounded-full border border-white/12 bg-white/[0.06] px-3.5 py-1.5 backdrop-blur-md transition focus-within:border-[#dba64a]/60 focus-within:bg-[#0d0f14]/90 lg:flex"
           >
-            <BrandMark className="h-8 w-8 shrink-0" />
-            <BrandWordmark className="text-[17px]" />
-          </button>
-
-          <nav className="flex items-center gap-1 text-sm">
-            {([
-              { id: 'home', label: '影展' },
-              { id: 'library', label: '片库' },
-              { id: 'live', label: '直播' },
-            ] as const).map((nav) => (
+            <svg className="h-4 w-4 shrink-0 text-white/45" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path strokeLinecap="round" d="M20 20l-3.5-3.5" />
+            </svg>
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="搜索电影、剧集、演员"
+              enterKeyHint="search"
+              aria-label="搜索片名"
+              className="min-w-0 flex-1 bg-transparent text-xs text-[#f3efe6] placeholder:text-white/40 focus:outline-none"
+            />
+            {query && (
               <button
-                key={nav.id}
                 type="button"
-                onClick={() => {
-                  setSearchOpen(false);
-                  if (nav.id === 'live' && liveCount > 0) {
-                    router.push('/live');
-                  } else {
-                    setTab(nav.id);
-                  }
-                }}
-                className={`rounded-full px-4 py-1.5 transition-colors ${
-                  tab === nav.id ? 'bg-white/12 font-medium text-white' : 'text-white/60 hover:bg-white/5 hover:text-white'
-                }`}
-                style={tab === nav.id ? { color: 'var(--a)' } : undefined}
+                aria-label="清空"
+                onClick={() => setQuery('')}
+                className="text-white/40 hover:text-white/80"
               >
-                {nav.label}
+                <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" d="M6 6l12 12M18 6L6 18" />
+                </svg>
               </button>
-            ))}
-          </nav>
+            )}
+          </form>
 
-          {renderSearchBar({
-            formClassName: 'aur ml-auto w-full max-w-lg',
-            innerClassName: 'flex items-center gap-2 rounded-[18.5px] bg-[#0d0f14] py-1.5 pl-3.5 pr-2',
-            inputClassName: 'min-w-0 flex-1 bg-transparent text-xs text-[#f3efe6] placeholder:text-white/40 focus:outline-none',
-            buttonClassName: 'rounded-xl px-2.5 py-1 text-xs',
-          })}
-
+          {/* 右侧操作按钮 */}
           <div className="flex shrink-0 items-center gap-2">
-            {verified && user ? (
+            {/* 移动端搜索触发按钮 */}
+            <button
+              type="button"
+              onClick={openSearchOverlay}
+              aria-label="搜索"
+              className="glass flex h-9 w-9 items-center justify-center rounded-full text-white/85 hover:bg-white/15 lg:hidden"
+            >
+              <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="11" cy="11" r="7" />
+                <path strokeLinecap="round" d="M20 20l-3.5-3.5" />
+              </svg>
+            </button>
+
+            <div className="hidden items-center gap-2 lg:flex">
+              {verified && user ? (
+                <button
+                  type="button"
+                  onClick={() => setSettingsOpen(true)}
+                  className="glass flex items-center gap-2 rounded-full px-3 py-1.5 text-xs text-white/85 transition-colors hover:bg-white/15"
+                >
+                  <span className="max-w-[96px] truncate font-medium">{user.username}</span>
+                  <span
+                    className="rounded-full px-1.5 py-0.5 font-mono text-[10px]"
+                    style={
+                      isAdmin
+                        ? { background: 'var(--a)', color: '#08090b' }
+                        : { background: 'rgba(255,255,255,.12)' }
+                    }
+                  >
+                    {isAdmin ? '管理员' : '访客'}
+                  </span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={openLogin}
+                  className="rounded-full px-3.5 py-1.5 text-xs font-medium text-[#08090b]"
+                  style={{ background: 'var(--a)' }}
+                >
+                  登录
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setSettingsOpen(true)}
-                className="glass flex items-center gap-2 rounded-full px-3 py-1.5 text-xs text-white/85 transition-colors hover:bg-white/15"
+                aria-label="设置"
+                className="glass flex h-9 w-9 items-center justify-center rounded-full text-white/75 hover:bg-white/15 hover:text-white"
               >
-                <span className="max-w-[96px] truncate font-medium">{user.username}</span>
-                <span
-                  className="rounded-full px-1.5 py-0.5 font-mono text-[10px]"
-                  style={isAdmin ? { background: 'var(--a)', color: '#08090b' } : { background: 'rgba(255,255,255,.12)' }}
-                >
-                  {isAdmin ? '管理员' : '访客'}
-                </span>
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7" viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="12" r="3" />
+                  <path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4" />
+                </svg>
               </button>
-            ) : (
-              <button
-                type="button"
-                onClick={openLogin}
-                className="rounded-full px-3.5 py-1.5 text-xs font-medium text-[#08090b]"
-                style={{ background: 'var(--a)' }}
-              >
-                登录
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setSettingsOpen(true)}
-              aria-label="设置"
-              className="glass flex h-9 w-9 items-center justify-center rounded-full text-white/75 hover:bg-white/15 hover:text-white"
-            >
-              <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7" viewBox="0 0 24 24">
-                <circle cx="12" cy="12" r="3" />
-                <path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4" />
-              </svg>
-            </button>
+            </div>
           </div>
         </div>
       </header>
 
-      {/* 首页整屏双层海报轮播（HeroCarousel） */}
+      {/* 映匣风格 Hero 大图轮播 */}
       {tab === 'home' && (
         <HeroCarousel
           items={heroSlides}
@@ -853,302 +540,50 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
           onScrollRail={onHeroScroll}
           onSelectSlide={scrollHeroTo}
           onPlay={(slide) => void openDetail(siliconMovieToCatalogItem(slide))}
-          onQuickCard={(slide) => openQuick(siliconMovieToCatalogItem(slide))}
-          searchSlot={renderSearchBar({
-            formClassName: 'aur absolute bottom-3 left-4 right-4 z-30 shadow-2xl lg:hidden',
-            innerClassName: 'flex items-center gap-1.5 rounded-[18.5px] bg-[#0d0f14] py-2 pl-3.5 pr-2',
-            inputClassName: 'min-w-0 flex-1 bg-transparent text-sm text-[#f3efe6] placeholder:text-white/40 focus:outline-none',
-            buttonClassName: 'rounded-xl px-2.5 py-1 text-[11px]',
-          })}
+          onOpenDetail={(slide) => void openDetail(siliconMovieToCatalogItem(slide))}
         />
       )}
 
-      <div className={`relative z-10 mx-auto w-full max-w-7xl lg:px-6 ${tab === 'home' ? '' : 'lg:pt-16'}`}>
+      {/* 主内容区 */}
+      <div className={`relative z-10 mx-auto w-full max-w-7xl lg:px-6 ${tab === 'home' ? '' : 'pt-14 lg:pt-16'}`}>
         {tab === 'home' && (
-          <div>
+          <div className="space-y-8 pb-6 pt-5 lg:space-y-10 lg:pt-7">
+            {/* 继续观看（保留原有特色） */}
+            <div className="px-4 lg:px-0">
+              <ContinueWatching />
+            </div>
 
-            {/* 情绪灵感胶囊（大号 Emoji + 时段置顶 + 换一批 + 1~2 个多选组合） */}
-            <section className="mt-5 px-4 lg:mt-7 lg:px-0">
-              <div className="mb-2.5 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <h2 className="font-serif text-base font-semibold lg:text-lg">此刻心情</h2>
-                  <span className="font-mono text-[10px] text-white/45 lg:text-xs">点选 1~2 个自由组合</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setMoodPage((p) => p + 1)}
-                  className="glass inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-mono text-[11px] text-white/75 transition hover:bg-white/15 hover:text-white active:scale-95"
-                >
-                  <span>🎲</span>
-                  <span>换一批</span>
-                </button>
-              </div>
-              <div className="no-scrollbar flex gap-2.5 overflow-x-auto pb-1 lg:grid lg:grid-cols-5 lg:gap-3">
-                {visibleMoods.map((mood) => {
-                  const picked = selectedMoods.some((m) => m.label === mood.label);
-                  const isTimePick = timeSlot !== 'any' && mood.slot === timeSlot;
-                  return (
-                    <button
-                      key={mood.label}
-                      type="button"
-                      aria-pressed={picked}
-                      onClick={() => toggleMood(mood)}
-                      className={`group relative flex h-[116px] w-[120px] flex-shrink-0 flex-col justify-between overflow-hidden rounded-2xl border p-3 text-left transition-all hover:-translate-y-0.5 active:scale-95 lg:w-auto ${
-                        picked ? 'shadow-lg' : 'border-white/10'
-                      }`}
-                      style={{
-                        background: mood.bg,
-                        borderColor: picked ? 'var(--a)' : undefined,
-                        boxShadow: picked ? '0 0 0 1px var(--a), 0 8px 20px -8px var(--a)' : undefined,
-                      }}
-                    >
-                      <div className="flex items-start justify-between">
-                        <span
-                          className={`text-[42px] leading-none transition-transform duration-200 group-hover:scale-110 ${
-                            picked ? 'scale-110' : ''
-                          }`}
-                          role="img"
-                          aria-hidden
-                        >
-                          {mood.emoji}
-                        </span>
-                        {picked ? (
-                          <span
-                            className="flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold text-[#08090b]"
-                            style={{ background: 'var(--a)' }}
-                          >
-                            ✓
-                          </span>
-                        ) : mood.hot ? (
-                          <span className="rounded-full bg-black/65 px-1.5 py-0.5 font-mono text-[9px] text-[#ffd27a]">
-                            热议
-                          </span>
-                        ) : isTimePick ? (
-                          <span className="rounded-full bg-black/65 px-1.5 py-0.5 font-mono text-[9px] text-white/90">
-                            此刻
-                          </span>
-                        ) : null}
-                      </div>
-                      <span>
-                        <span className="block truncate text-xs font-semibold lg:text-sm">{mood.label}</span>
-                        <span className="mt-0.5 block truncate font-mono text-[10px] text-white/55">{mood.sub}</span>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* 选中 1~2 个心情后浮现的组合策展栏 */}
-              {selectedMoods.length > 0 && (
-                <div className="glass mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/15 px-3.5 py-2.5">
-                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                    <span className="font-mono text-[10px] text-white/45">已选情绪：</span>
-                    {selectedMoods.map((m, idx) => (
-                      <span key={m.label} className="inline-flex items-center gap-1">
-                        {idx > 0 && <span className="font-mono text-white/35">+</span>}
-                        <button
-                          type="button"
-                          onClick={() => toggleMood(m)}
-                          className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-0.5 text-xs text-white/95 hover:bg-white/20"
-                        >
-                          <span>{m.emoji}</span>
-                          <span>{m.label}</span>
-                          <span className="text-white/45">×</span>
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                  <div className="ml-auto flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedMoods([])}
-                      className="rounded-full px-2.5 py-1 text-[11px] text-white/55 hover:text-white"
-                    >
-                      清空
-                    </button>
-                    <button
-                      type="button"
-                      onClick={searchCombinedMoods}
-                      className="rounded-full px-3.5 py-1.5 text-xs font-semibold text-[#08090b] active:scale-95"
-                      style={{ background: 'var(--a)' }}
-                    >
-                      ✦ {selectedMoods.length > 1 ? 'AI 组合找片' : 'AI 找片'}
-                    </button>
-                  </div>
-                </div>
-              )}
-            </section>
-
-            {/* 影展榜单 */}
-            <section className="mt-7 px-4 lg:mt-10 lg:px-0">
-              <div className="mb-3 flex items-center justify-between">
-                <h2 className="font-serif text-lg font-semibold lg:text-xl">影展榜单</h2>
-                <span className="font-mono text-[11px] text-white/40">点击查看 TOP 10</span>
-              </div>
-              <div className="no-scrollbar flex items-start gap-3 overflow-x-auto pb-2 lg:grid lg:grid-cols-3 lg:gap-4">
-                {boards.map((board) => {
-                  const top = board.items[0];
-                  return (
-                    <button
-                      key={board.id}
-                      type="button"
-                      onClick={() => setFullBoard(board)}
-                      className="group relative flex aspect-[1/1] w-[132px] flex-shrink-0 flex-col justify-between overflow-hidden rounded-2xl border border-white/10 p-3 text-left transition-all duration-300 hover:-translate-y-0.5 hover:border-white/20 active:scale-95 lg:aspect-[16/9] lg:w-auto lg:p-4"
-                      style={{ background: top ? `linear-gradient(145deg, ${top.a}33, ${top.b} 70%)` : '#0d0e12' }}
-                    >
-                      {/* 背景海报层 */}
-                      {top?.poster && (
-                        <div className="absolute inset-0 z-0 overflow-hidden">
-                          <CinemaImg
-                            src={toListPoster(top.poster)}
-                            loading="lazy"
-                            decoding="async"
-                            draggable={false}
-                            className="h-full w-full object-cover opacity-50 transition-transform duration-500 group-hover:scale-105"
-                          />
-                          {/* 多层渐变暗黑遮罩 */}
-                          <div
-                            className="absolute inset-0 bg-gradient-to-b from-[#08090b]/40 via-[#08090b]/70 to-[#08090b] transition-opacity duration-300 group-hover:opacity-90"
-                          />
-                          {/* 微妙主题色顶角光 */}
-                          <div
-                            className="pointer-events-none absolute -right-12 -top-12 h-24 w-24 rounded-full opacity-35 blur-2xl"
-                            style={{ background: top.a }}
-                          />
-                        </div>
-                      )}
-
-                      {/* 顶部：榜单名称与 TOP 10 胶囊 */}
-                      <div className="relative z-10 flex w-full items-start justify-between gap-1">
-                        <div>
-                          <span className="block font-serif text-[13px] font-bold leading-tight text-[#f3efe6] lg:text-sm">
-                            {board.name}
-                          </span>
-                          <span className="mt-0.5 block text-[9px] text-white/60 lg:text-[10px]">
-                            {board.sub}
-                          </span>
-                        </div>
-                        <span className="flex items-center gap-0.5 rounded-full border border-white/15 bg-black/65 px-1.5 py-0.5 font-mono text-[8px] text-[#ffd27a]">
-                          TOP 10 ›
-                        </span>
-                      </div>
-
-                      {/* 底部：NO.1 金色标签与第一名片名 */}
-                      <div className="relative z-10 w-full pt-2">
-                        <div className="flex items-center gap-1 font-mono text-[9px] tracking-wider text-[#ffd27a]">
-                          <span className="rounded bg-[#ffd27a]/20 px-1 py-0.5 text-[8px] font-bold text-[#ffd27a]">
-                            NO.1
-                          </span>
-                          {top?.r ? <span>★ {top.r}</span> : null}
-                        </div>
-                        <div className="mt-0.5 truncate text-[11px] font-semibold text-[#f3efe6] drop-shadow-sm lg:text-xs">
-                          {top?.t || '每日凌晨更新'}
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-
-            <div className="mt-7 px-4 lg:px-0"><ContinueWatching /></div>
-
-            {/* 为你策展：手机 3 列，平板 4 列，桌面 5~6 列 */}
-            <section className="mt-8 px-4 pb-6 lg:mt-10 lg:px-0">
-              <div className="mb-3 flex items-center justify-between">
-                <h2 className="font-serif text-lg font-semibold lg:text-xl">为你策展</h2>
-                <span className="font-mono text-[10px] text-white/40 lg:text-xs">点击 ✦ 或长按看 30 秒决策卡</span>
-              </div>
-              <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 lg:grid-cols-5 lg:gap-4 xl:grid-cols-6">
-                {feedItems.map((item, idx) => item.editorial ? (
-                  <button
-                    key={item.card.id}
-                    type="button"
-                    onClick={() => startSearch(item.card.query)}
-                    className="flex aspect-[2/3] w-full flex-col justify-between rounded-2xl border border-white/15 p-3.5 text-left transition-transform hover:-translate-y-1 active:scale-95"
-                    style={{ background: `linear-gradient(150deg, ${item.card.accent || 'var(--a)'}, #14161d 86%)` }}
-                  >
-                    <div className="inline-flex w-fit items-center rounded-full bg-black/45 px-2 py-0.5 font-mono text-[9px] tracking-wider text-white/90">
-                      {item.card.badge}
-                    </div>
-                    <div>
-                      <div className="line-clamp-3 font-serif text-sm font-bold leading-snug lg:text-base">{item.card.title}</div>
-                      {item.card.sub && (
-                        <div className="mt-1 line-clamp-1 text-[10px] text-white/75">{item.card.sub}</div>
-                      )}
-                      <div className="mt-2 font-mono text-[10px] text-white/80">查看热点片单 ›</div>
-                    </div>
-                  </button>
-                ) : (
-                  <div
-                    key={`${item.movie.id}-${idx}`}
-                    role="button"
-                    tabIndex={0}
-                    className="spot-card no-callout group relative w-full cursor-pointer text-left transition-transform hover:-translate-y-1 active:scale-95"
-                    onClick={() => { if (!longPressed.current) void openDetail(item.movie); }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        void openDetail(item.movie);
-                      }
-                    }}
-                    onPointerDown={() => {
-                      longPressed.current = false;
-                      if (longTimer.current) window.clearTimeout(longTimer.current);
-                      longTimer.current = window.setTimeout(() => {
-                        longPressed.current = true;
-                        openQuick(item.movie);
-                      }, 450);
-                    }}
-                    onPointerUp={() => { if (longTimer.current) window.clearTimeout(longTimer.current); }}
-                    onPointerCancel={() => { if (longTimer.current) window.clearTimeout(longTimer.current); }}
-                    onPointerLeave={() => { if (longTimer.current) window.clearTimeout(longTimer.current); }}
-                    onContextMenu={(e) => { e.preventDefault(); openQuick(item.movie); }}
-                  >
-                    <div className="relative aspect-[2/3] w-full overflow-hidden rounded-xl border border-white/10" style={{ background: `linear-gradient(160deg, ${item.movie.a}44, ${item.movie.b})` }}>
-                      {item.movie.poster && (
-                        <CinemaImg
-                          src={toListPoster(item.movie.poster)}
-                          loading="lazy"
-                          decoding="async"
-                          draggable={false}
-                          className="pointer-events-none h-full w-full select-none object-cover"
-                        />
-                      )}
-                      <button
-                        type="button"
-                        aria-label={`${item.movie.t} 30 秒决策卡`}
-                        className="absolute right-1.5 top-1.5 z-10 flex h-6 w-6 items-center justify-center rounded-full border border-white/20 bg-black/70 text-[11px] leading-none text-[#f3efe6] transition-transform hover:scale-110 active:scale-90"
-                        onPointerDown={(e) => e.stopPropagation()}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          openQuick(item.movie);
-                        }}
-                      >
-                        ✦
-                      </button>
-                      <span className="pointer-events-none absolute bottom-1.5 left-1.5 rounded bg-black/70 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#ffd27a]">★ {item.movie.r}</span>
-                    </div>
-                    <div className="mt-1.5 truncate text-[11px] font-medium text-[#f3efe6]/90 lg:text-xs">{item.movie.t}</div>
-                  </div>
-                ))}
-              </div>
-            </section>
+            {/* 映匣风横向影片货架 */}
+            {boards.map((board) => (
+              <BoardShelf
+                key={board.id}
+                board={board}
+                onOpenMovie={(m) => void openDetail(m)}
+                onViewAll={() => setFullBoard(board)}
+              />
+            ))}
           </div>
         )}
 
-        {tab === 'library' && <LibraryPane onOpen={(item) => void openDetail(item)} onSearch={startDirectSearch} />}
+        {tab === 'library' && (
+          <LibraryPane onOpen={(item) => void openDetail(item)} onSearch={startDirectSearch} />
+        )}
 
         {tab === 'live' && (
           <div className="flex min-h-[75vh] flex-col items-center justify-center px-6 text-center">
-            <div className="relative mb-4 flex h-28 w-28 items-center justify-center">
-              <span className="absolute inset-0 animate-ping rounded-full border border-white/10" />
-              <svg className="h-16 w-16 text-white/70" fill="none" stroke="currentColor" strokeWidth="1.3" viewBox="0 0 24 24">
-                <rect x="2" y="7" width="20" height="14" rx="2" /><path d="M17 2l-5 5-5-5" />
+            <div className="relative mb-4 flex h-24 w-24 items-center justify-center rounded-full border border-white/10 bg-white/[0.04]">
+              <svg className="h-12 w-12 text-white/70" fill="none" stroke="currentColor" strokeWidth="1.4" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="2" y="7" width="20" height="14" rx="2" />
+                <path strokeLinecap="round" d="M17 2l-5 5-5-5" />
               </svg>
             </div>
             {liveCount > 0 ? (
-              <button type="button" className="rounded-full px-5 py-2.5 text-sm font-medium text-[#08090b]" style={{ background: 'var(--a)' }} onClick={() => router.push('/live')}>
+              <button
+                type="button"
+                className="rounded-full px-5 py-2.5 text-sm font-medium text-[#08090b]"
+                style={{ background: 'var(--a)' }}
+                onClick={() => router.push('/live')}
+              >
                 进入电视直播
               </button>
             ) : (
@@ -1158,95 +593,73 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
         )}
       </div>
 
-      {/* 搜索结果浮层：正常片名直搜聚合 / AI 影展策展走廊 */}
+      {/* 全网多源直搜浮层 */}
       {searchOpen && (
-        <div className="fixed inset-0 z-40 overflow-y-auto bg-[#08090b]/95 backdrop-blur-md">
-          <div className="relative mx-auto min-h-screen max-w-4xl bg-[#08090b] pb-16 lg:my-6 lg:min-h-0 lg:overflow-hidden lg:rounded-3xl lg:border lg:border-white/10">
-            <div className="pointer-events-none absolute inset-x-0 top-0 h-56 overflow-hidden">
-              {searchViewMode === 'ai' && searchLead && (searchLead.backdrop || searchLead.poster) ? (
-                <CinemaImg
-                  src={toHeroMedia(searchLead.backdrop || searchLead.poster)}
-                  loading="eager"
-                  decoding="async"
-                  className="h-full w-full object-cover opacity-40 transition-opacity duration-700"
+        <div className="fixed inset-0 z-40 overflow-y-auto bg-[#08090b]/96 backdrop-blur-md">
+          <div className="mx-auto min-h-screen max-w-5xl px-4 pb-16 pt-4 lg:px-8 lg:pt-6">
+            <div className="mb-5 flex items-center gap-2.5">
+              <button
+                type="button"
+                className="glass inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs text-white/85 hover:bg-white/15"
+                onClick={closeSearch}
+              >
+                <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M15 18l-6-6 6-6" />
+                </svg>
+                <span>返回</span>
+              </button>
+              <form
+                onSubmit={handleSearchSubmit}
+                className="flex min-w-0 flex-1 items-center gap-2 rounded-full border border-white/15 bg-[#101218] px-4 py-2 focus-within:border-[#dba64a]/65"
+              >
+                <svg className="h-4 w-4 shrink-0 text-white/45" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7" />
+                  <path strokeLinecap="round" d="M20 20l-3.5-3.5" />
+                </svg>
+                <input
+                  ref={searchInputRef}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="输入片名，回车并发搜源"
+                  enterKeyHint="search"
+                  className="min-w-0 flex-1 bg-transparent text-sm text-[#f3efe6] placeholder:text-white/40 focus:outline-none"
                 />
-              ) : (
-                <div
-                  className="h-full w-full opacity-25 transition-colors duration-700"
-                  style={{ background: 'radial-gradient(120% 90% at 50% 0%, var(--a), transparent 70%)' }}
-                />
-              )}
-              <div className="absolute inset-0 bg-gradient-to-b from-[#08090b]/45 via-[#08090b]/80 to-[#08090b]" />
+                <button
+                  type="submit"
+                  className="shrink-0 rounded-full px-3.5 py-1 text-xs font-medium text-[#08090b] transition hover:brightness-110"
+                  style={{ background: 'var(--a)' }}
+                >
+                  搜索
+                </button>
+              </form>
             </div>
 
-            <div className="relative z-10 px-4 pt-4 lg:px-8 lg:pt-6">
-              <div className="mb-5 flex items-center gap-2">
-                <button type="button" className="glass shrink-0 rounded-full px-3 py-1.5 text-xs text-white/80 hover:bg-white/15" onClick={closeSearch}>‹ 返回</button>
-                {renderSearchBar({
-                  formClassName: 'aur min-w-0 flex-1',
-                  innerClassName: 'flex items-center gap-1.5 rounded-[18.5px] bg-[#0d0f14] py-2 pl-3 pr-2 lg:pl-3.5',
-                  inputClassName: 'min-w-0 flex-1 bg-transparent text-xs text-white placeholder:text-white/40 focus:outline-none lg:text-sm',
-                  buttonClassName: 'rounded-lg px-2.5 py-1 text-[11px] lg:px-3 lg:text-xs',
-                  inputRef: searchInputRef,
-                })}
+            {query.trim() ? (
+              <DirectSearchPanel
+                query={query}
+                loading={directLoading}
+                settledCount={directSettled}
+                totalSources={selectedSources.length}
+                groups={directGroups}
+                failures={directFailures}
+                hasSources={selectedSources.length > 0}
+                onOpenGroup={openDirectGroup}
+                onSwitchToAi={(q) => startDirectSearch(q)}
+                onOpenSettings={() => {
+                  closeSearch();
+                  setSettingsOpen(true);
+                }}
+              />
+            ) : (
+              <div className="py-16 text-center text-xs text-white/45">
+                输入电影、剧集或动画片名，并发检索全部启用片源。
               </div>
-
-              {searchViewMode === 'direct' ? (
-                <DirectSearchPanel
-                  query={query}
-                  loading={directLoading}
-                  settledCount={directSettled}
-                  totalSources={selectedSources.length}
-                  groups={directGroups}
-                  failures={directFailures}
-                  hasSources={selectedSources.length > 0}
-                  onOpenGroup={openDirectGroup}
-                  onSwitchToAi={(q) => startSearch(q)}
-                  onOpenSettings={() => {
-                    closeSearch();
-                    setSettingsOpen(true);
-                  }}
-                />
-              ) : (
-                <FestivalResult
-                  query={query}
-                  edition={festivalEdition}
-                  meta={festivalMeta}
-                  notes={festivalNotes}
-                  openingLine={festivalCopy.openingLine}
-                  withdrawLine={festivalCopy.withdrawLine}
-                  results={results}
-                  filteredOut={filteredOut}
-                  verifying={searchStep < 4}
-                  onActiveColorChange={(color) => setFestivalAccent(color)}
-                  onPlayNow={(item) => {
-                    if (item.hits[0]) play(item.hits[0]);
-                    else void openDetail(item);
-                  }}
-                  onOpenDetail={(item) => void openDetail(item)}
-                  onResetFestival={resetFestival}
-                  onToast={(msg) => toast(msg, 'success')}
-                />
-              )}
-            </div>
+            )}
           </div>
         </div>
       )}
 
-      {searchOpen && stageActive && (
-        <CurateStage
-          query={query}
-          sseStep={searchStep}
-          meta={festivalMeta}
-          pickedCount={pickedCount}
-          verifiedMovies={stageMovies}
-          openingLine={festivalCopy.openingLine}
-          onSkip={() => setStageActive(false)}
-          onOpeningComplete={() => setStageActive(false)}
-        />
-      )}
-
-      {/* 映匣风格影片详情弹窗（Logo、评分、简介、演员、预告片、片源） */}
+      {/* 映匣双栏详情弹窗 */}
       {active && (
         <MovieDetailModal
           movie={active}
@@ -1258,69 +671,60 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
         />
       )}
 
-      {/* 30 秒决策卡快速预览 */}
-      {quick && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-5 backdrop-blur-sm" onClick={() => setQuick(null)}>
-          <div className="glass w-full max-w-[400px] rounded-3xl border border-white/15 bg-[#101218]/95 p-5" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-3 flex items-start justify-between gap-2">
-              <div>
-                <span className="font-mono text-[10px]" style={{ color: 'var(--a)' }}>✦ 30 秒决策卡预览</span>
-                <h3 className="mt-0.5 font-serif text-xl font-bold">{quick.t}</h3>
-              </div>
-              <span className="rounded bg-white/10 px-2 py-0.5 font-mono text-xs text-[#ffd27a]">★ {quick.r}</span>
-            </div>
-            {quickLoading && <div className="py-6 text-center font-mono text-xs text-white/45">策展人正在提炼看点与劝退点...</div>}
-            {quickCard && (
-              <div className="space-y-2.5 text-xs leading-relaxed">
-                <div><div className="font-mono text-[10px] text-white/45">核心看点</div><p className="mt-0.5">{quickCard.p}</p></div>
-                <div><div className="font-mono text-[10px] text-white/45">潜在劝退点</div><p className="mt-0.5 text-white/80">{quickCard.c}</p></div>
-                <div className="flex flex-wrap gap-1.5">{quickCard.f.map((tag) => <span key={tag} className="rounded-md bg-white/10 px-2 py-0.5 text-[10px]">{tag}</span>)}</div>
-              </div>
-            )}
-            <div className="mt-4 flex gap-2 border-t border-white/10 pt-3">
-              <button type="button" className="flex-1 rounded-xl py-2 text-xs font-semibold text-[#08090b]" style={{ background: 'var(--a)' }} onClick={() => { const m = quick; setQuick(null); void openDetail(m); }}>▶ 进入放映室</button>
-              <button type="button" className="rounded-xl bg-white/10 px-4 py-2 text-xs text-white/70 hover:bg-white/15" onClick={() => setQuick(null)}>关闭</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 完整榜单浮层 */}
+      {/* 完整榜单网格浮层 */}
       {fullBoard && (
-        <div className="fixed inset-0 z-40 overflow-y-auto bg-black/80 backdrop-blur-md lg:flex lg:items-center lg:justify-center lg:p-6" onClick={() => setFullBoard(null)}>
-          <div className="mx-auto min-h-screen w-full max-w-3xl bg-[#08090b] px-4 pb-12 pt-4 lg:min-h-0 lg:max-h-[88vh] lg:overflow-y-auto lg:rounded-3xl lg:border lg:border-white/15 lg:p-6" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="fixed inset-0 z-40 overflow-y-auto bg-black/82 backdrop-blur-md lg:flex lg:items-center lg:justify-center lg:p-6"
+          onClick={() => setFullBoard(null)}
+        >
+          <div
+            className="mx-auto min-h-screen w-full max-w-5xl bg-[#0b0c10] px-4 pb-12 pt-4 lg:min-h-0 lg:max-h-[88vh] lg:overflow-y-auto lg:rounded-3xl lg:border lg:border-white/12 lg:p-7"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="mb-5 flex items-center justify-between">
-              <button type="button" className="glass rounded-full px-3 py-1 text-xs" onClick={() => setFullBoard(null)}>‹ 返回</button>
-              <div className="text-right">
-                <h2 className="font-serif text-lg font-bold lg:text-xl">{fullBoard.name}</h2>
-                <p className="font-mono text-[10px] text-white/45">{fullBoard.sub} · TOP 10</p>
+              <div>
+                <h2 className="font-serif text-lg font-semibold lg:text-xl">{fullBoard.name}</h2>
+                {fullBoard.sub && (
+                  <p className="mt-0.5 text-xs text-white/45">{fullBoard.sub}</p>
+                )}
               </div>
+              <button
+                type="button"
+                aria-label="关闭榜单"
+                className="glass flex h-9 w-9 items-center justify-center rounded-full text-white/80 hover:bg-white/15"
+                onClick={() => setFullBoard(null)}
+              >
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
             </div>
-            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-              {fullBoard.items.slice(0, 10).map((item, idx) => (
-                <button key={item.id} type="button" className="glass flex w-full items-center gap-3 rounded-2xl p-2.5 text-left transition hover:bg-white/12" onClick={() => void openDetail(item)}>
-                  <span className="w-6 text-center font-mono text-lg font-bold" style={{ color: idx < 3 ? 'var(--a)' : 'rgba(255,255,255,.35)' }}>{idx + 1}</span>
-                  <div className="h-16 w-12 flex-shrink-0 overflow-hidden rounded-lg" style={{ background: `linear-gradient(160deg, ${item.a}, ${item.b})` }}>
-                    {item.poster && (
-                      <CinemaImg src={toListPoster(item.poster)} loading="lazy" decoding="async" className="h-full w-full object-cover" />
-                    )}
-                  </div>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold">{item.t}</span>
-                    <span className="font-mono text-[10px] text-white/50">{item.d} · {item.ty}</span>
-                    <span className="mt-1 block truncate text-[11px] text-white/60">{item.w}</span>
-                  </span>
-                  <span className="pr-1 font-mono text-xs font-bold text-[#ffd27a]">{item.r}</span>
-                </button>
+            <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 lg:gap-4">
+              {fullBoard.items.map((item) => (
+                <SiliconPosterCard
+                  key={`${fullBoard.id}-${item.id}`}
+                  title={item.t}
+                  poster={item.poster}
+                  rating={item.r}
+                  ratings={item.ratings}
+                  year={item.y}
+                  date={item.d}
+                  type={item.ty}
+                  accent={item.a}
+                  onClick={() => void openDetail(item)}
+                />
               ))}
             </div>
           </div>
         </div>
       )}
 
-      {/* 新版暗黑玻璃分权设置面板（区分管理员与访客） */}
+      {/* 暗黑毛玻璃设置面板 */}
       {settingsOpen && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-sm lg:items-center lg:p-6" onClick={() => setSettingsOpen(false)}>
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-sm lg:items-center lg:p-6"
+          onClick={() => setSettingsOpen(false)}
+        >
           <div
             className="glass w-full max-w-lg rounded-t-3xl border-b-0 bg-[#101218]/95 p-5 lg:rounded-3xl lg:border-b"
             style={{ paddingBottom: 'calc(24px + env(safe-area-inset-bottom))' }}
@@ -1328,8 +732,14 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
           >
             <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-white/20 lg:hidden" />
             <div className="mb-4 flex items-center justify-between">
-              <h3 className="font-serif text-lg font-bold">影展设置</h3>
-              <button type="button" className="text-xs text-white/50 hover:text-white" onClick={() => setSettingsOpen(false)}>关闭</button>
+              <h3 className="font-serif text-lg font-semibold">设置</h3>
+              <button
+                type="button"
+                className="text-xs text-white/50 hover:text-white"
+                onClick={() => setSettingsOpen(false)}
+              >
+                关闭
+              </button>
             </div>
 
             {/* 账号与角色区 */}
@@ -1340,7 +750,11 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
                   {verified && user && (
                     <span
                       className="rounded-full px-2 py-0.5 font-mono text-[10px]"
-                      style={isAdmin ? { background: 'var(--a)', color: '#08090b' } : { background: 'rgba(255,255,255,.12)', color: '#f3efe6' }}
+                      style={
+                        isAdmin
+                          ? { background: 'var(--a)', color: '#08090b' }
+                          : { background: 'rgba(255,255,255,.12)', color: '#f3efe6' }
+                      }
                     >
                       {isAdmin ? '管理员' : '访客'}
                     </span>
@@ -1392,7 +806,7 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
               )}
             </div>
 
-            {/* 通用播放偏好（访客与管理员均可见） */}
+            {/* 通用播放偏好 */}
             <div className="mb-4 divide-y divide-white/10 rounded-2xl border border-white/10 bg-white/[0.04] px-4">
               <SettingToggle
                 title="自动连播下一集"
@@ -1420,7 +834,7 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
               />
             </div>
 
-            {/* 数据清理（访客与管理员均可见） */}
+            {/* 数据清理 */}
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
@@ -1437,17 +851,16 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
                 className="rounded-xl bg-white/10 py-2.5 text-xs text-white/85 hover:bg-white/15"
                 onClick={() => {
                   try {
-                    localStorage.removeItem('libretv_ai_decision_cards_v1');
                     localStorage.removeItem(FASTEST_SOURCES_KEY);
                   } catch {}
-                  toast('已清理本地缓存', 'success');
+                  toast('已清理本地测速缓存', 'success');
                 }}
               >
                 清理本地缓存
               </button>
             </div>
 
-            {/* 管理员专属入口（统一线性图标，无 Emoji） */}
+            {/* 管理员专属入口 */}
             {isAdmin && (
               <div className="mt-4 border-t border-white/10 pt-4">
                 <div className="mb-2 font-mono text-[10px] uppercase tracking-wider" style={{ color: 'var(--a)' }}>
@@ -1463,26 +876,10 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
                     }}
                   >
                     <span className="flex items-center gap-2.5">
-                      <svg className="h-4 w-4 shrink-0" style={{ color: 'var(--a)' }} fill="none" stroke="currentColor" strokeWidth="1.7" viewBox="0 0 24 24">
+                      <svg className="h-4 w-4 shrink-0" style={{ color: 'var(--a)' }} fill="none" stroke="currentColor" strokeWidth="1.7" viewBox="0 0 24 24" aria-hidden="true">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M15 7a2 2 0 11-4 0 2 2 0 014 0zM4 20a6 6 0 0112 0M17 11h4m-2-2v4" />
                       </svg>
                       <span>生成与管理邀请码 / 用户列表</span>
-                    </span>
-                    <span className="font-mono text-white/40">›</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="flex w-full items-center justify-between px-4 py-3 text-left text-xs font-medium text-[#f3efe6] transition hover:bg-white/[0.06] active:scale-[0.99]"
-                    onClick={() => {
-                      setSettingsOpen(false);
-                      setAiConfigOpen(true);
-                    }}
-                  >
-                    <span className="flex items-center gap-2.5">
-                      <svg className="h-4 w-4 shrink-0" style={{ color: 'var(--a)' }} fill="none" stroke="currentColor" strokeWidth="1.7" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2L12 3z" />
-                      </svg>
-                      <span>配置 AI 策展大模型 (DeepSeek / GitHub)</span>
                     </span>
                     <span className="font-mono text-white/40">›</span>
                   </button>
@@ -1495,7 +892,7 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
                     }}
                   >
                     <span className="flex items-center gap-2.5">
-                      <svg className="h-4 w-4 shrink-0" style={{ color: 'var(--a)' }} fill="none" stroke="currentColor" strokeWidth="1.7" viewBox="0 0 24 24">
+                      <svg className="h-4 w-4 shrink-0" style={{ color: 'var(--a)' }} fill="none" stroke="currentColor" strokeWidth="1.7" viewBox="0 0 24 24" aria-hidden="true">
                         <rect x="3" y="4" width="18" height="6" rx="1.5" />
                         <rect x="3" y="14" width="18" height="6" rx="1.5" />
                         <circle cx="7" cy="7" r="0.8" fill="currentColor" />
@@ -1518,11 +915,8 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
       {mountedPanels.account && (
         <AccountPanel open={accountOpen} onClose={() => setAccountOpen(false)} />
       )}
-      {aiConfigOpen && (
-        <AiConfigDialog open={aiConfigOpen} onClose={() => setAiConfigOpen(false)} />
-      )}
 
-      {/* 移动端底部深色毛玻璃 Dock（桌面端隐藏） */}
+      {/* 移动端底部毛玻璃 Dock */}
       {!searchOpen && !active && !fullBoard && (
         <nav
           aria-label="主导航"
@@ -1530,7 +924,7 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
           style={{ paddingBottom: 'calc(8px + env(safe-area-inset-bottom))' }}
         >
           <div className="mx-auto grid max-w-[480px] grid-cols-4 pt-2">
-            <DockButton label="影展" active={tab === 'home'} onClick={() => setTab('home')} icon="spark" />
+            <DockButton label="发现" active={tab === 'home'} onClick={() => setTab('home')} icon="compass" />
             <DockButton label="片库" active={tab === 'library'} onClick={() => setTab('library')} icon="grid" />
             <DockButton label="直播" active={tab === 'live'} onClick={() => setTab('live')} icon="live" />
             <DockButton label="设置" active={false} onClick={() => setSettingsOpen(true)} icon="gear" />
@@ -1538,6 +932,97 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
         </nav>
       )}
     </div>
+  );
+}
+
+/** 映匣风横向海报货架（桌面端支持左右箭头翻页，移动端平滑横滑） */
+function BoardShelf({
+  board,
+  onOpenMovie,
+  onViewAll,
+}: {
+  board: DisplayBoard;
+  onOpenMovie: (item: DisplayCatalogItem) => void;
+  onViewAll: () => void;
+}) {
+  const scrollerRef = useRef<HTMLDivElement>(null);
+
+  const scrollByPage = (dir: -1 | 1) => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    el.scrollBy({ left: dir * Math.max(320, el.clientWidth * 0.8), behavior: 'smooth' });
+  };
+
+  if (!board.items.length) return null;
+
+  return (
+    <section className="relative px-4 lg:px-0">
+      <div className="mb-3 flex items-end justify-between gap-3">
+        <div>
+          <h2 className="font-serif text-lg font-semibold tracking-tight text-[#f3efe6] lg:text-xl">
+            {board.name}
+          </h2>
+          {board.sub && (
+            <p className="mt-0.5 text-[11px] text-white/45 lg:text-xs">{board.sub}</p>
+          )}
+        </div>
+        <div className="flex items-center gap-1.5">
+          <div className="hidden items-center gap-1 lg:flex">
+            <button
+              type="button"
+              aria-label={`向左滚动 ${board.name}`}
+              onClick={() => scrollByPage(-1)}
+              className="glass flex h-7 w-7 items-center justify-center rounded-full text-white/70 transition hover:bg-white/15 hover:text-white"
+            >
+              <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M15 18l-6-6 6-6" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              aria-label={`向右滚动 ${board.name}`}
+              onClick={() => scrollByPage(1)}
+              className="glass flex h-7 w-7 items-center justify-center rounded-full text-white/70 transition hover:bg-white/15 hover:text-white"
+            >
+              <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 18l6-6-6-6" />
+              </svg>
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={onViewAll}
+            className="inline-flex items-center gap-0.5 rounded-full px-2 py-1 text-[11px] text-white/55 transition hover:text-[#f3efe6]"
+          >
+            <span>查看全部</span>
+            <svg className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M9 18l6-6-6-6" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div
+        ref={scrollerRef}
+        className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1 lg:mx-0 lg:gap-4 lg:px-0"
+      >
+        {board.items.map((item) => (
+          <SiliconPosterCard
+            key={`${board.id}-${item.id}`}
+            title={item.t}
+            poster={item.poster}
+            rating={item.r}
+            ratings={item.ratings}
+            year={item.y}
+            date={item.d}
+            type={item.ty}
+            accent={item.a}
+            onClick={() => onOpenMovie(item)}
+            className="w-[118px] flex-shrink-0 sm:w-[136px] lg:w-[168px]"
+          />
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -1574,104 +1059,72 @@ function SettingToggle({
   );
 }
 
-
-function DockButton({ label, active, onClick, icon }: { label: string; active: boolean; onClick: () => void; icon: 'spark' | 'grid' | 'live' | 'gear' }) {
+function DockButton({
+  label,
+  active,
+  onClick,
+  icon,
+}: {
+  label: string;
+  active: boolean;
+  onClick: () => void;
+  icon: 'compass' | 'grid' | 'live' | 'gear';
+}) {
   return (
     <button
       type="button"
       onClick={onClick}
       className="relative flex flex-col items-center gap-1 py-1 transition-colors"
-      style={{ color: active ? 'var(--a)' : 'rgba(243,239,230,.78)' }}
+      style={{ color: active ? 'var(--a)' : 'rgba(243,239,230,.75)' }}
     >
       {active && (
         <span
-          aria-hidden
+          aria-hidden="true"
           className="absolute -top-2 h-0.5 w-7 rounded-full"
           style={{ background: 'var(--a)', boxShadow: '0 0 8px var(--a)' }}
         />
       )}
-      {icon === 'spark' && <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7" viewBox="0 0 24 24"><path d="M12 3l2.5 5.5L20 11l-5.5 2.5L12 19l-2.5-5.5L4 11l5.5-2.5L12 3z" /></svg>}
-      {icon === 'grid' && <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg>}
-      {icon === 'live' && <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2" /><path d="M17 2l-5 5-5-5" /></svg>}
-      {icon === 'gear' && <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4" /></svg>}
+      {icon === 'compass' && (
+        <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <path strokeLinecap="round" strokeLinejoin="round" d="M16 8l-2.2 5.8L8 16l2.2-5.8L16 8z" />
+        </svg>
+      )}
+      {icon === 'grid' && (
+        <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="7" rx="1" />
+          <rect x="14" y="3" width="7" height="7" rx="1" />
+          <rect x="3" y="14" width="7" height="7" rx="1" />
+          <rect x="14" y="14" width="7" height="7" rx="1" />
+        </svg>
+      )}
+      {icon === 'live' && (
+        <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="2" y="7" width="20" height="14" rx="2" />
+          <path strokeLinecap="round" d="M17 2l-5 5-5-5" />
+        </svg>
+      )}
+      {icon === 'gear' && (
+        <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4" />
+        </svg>
+      )}
       <span className={`text-[11px] leading-none ${active ? 'font-semibold' : 'font-medium'}`}>{label}</span>
     </button>
   );
 }
 
-type FeedCell =
-  | { editorial: true; card: CatalogEditorial }
-  | { editorial: false; movie: CatalogItem };
-
-function buildFallbackEditorials(hero: CatalogItem[]): CatalogEditorial[] {
-  const topTitle = hero[0]?.t || '高分悬疑';
-  const secondTitle = hero[1]?.t || '冷门佳片';
-  return [
-    {
-      id: 'ed_fallback_1',
-      badge: '🔥 豆瓣今日热议',
-      title: `都在聊《${topTitle}》？这 3 部同气质佳作更上头`,
-      sub: '顺着今日热榜挖同款氛围',
-      query: `像《${topTitle}》一样口碑出圈、剧情紧凑、值得一口气刷完的高分影视`,
-      accent: hero[0]?.a || '#e86f51',
-    },
-    {
-      id: 'ed_fallback_2',
-      badge: '🌙 今晚放映指南',
-      title: '今晚这 3 部适合一个人关灯看，后劲极大',
-      sub: '深夜沉浸与情绪疗愈',
-      query: '适合深夜一个人关灯看、氛围感极强、后劲大的高分电影',
-      accent: '#5ea8ff',
-    },
-    {
-      id: 'ed_fallback_3',
-      badge: '🎞️ 策展人私藏',
-      title: `除了《${secondTitle}》，这 3 部 8.5+ 冷门神片别错过`,
-      sub: '高分小众不踩雷',
-      query: '豆瓣8.5分以上冷门小众、摄影高级、很少人推荐但极其惊艳的电影',
-      accent: '#b28cff',
-    },
-  ];
-}
-
-function buildFeedFlat(
-  boards: typeof catalog.boards,
-  hero: CatalogItem[],
-  dailyEditorials?: CatalogEditorial[]
-): FeedCell[] {
-  const seen = new Set<string>();
-  const list: FeedCell[] = [];
-  boards.forEach((b) => {
-    b.items.forEach((m) => {
-      if (!seen.has(m.t) && list.length < 21) {
-        seen.add(m.t);
-        list.push({ editorial: false, movie: m });
-      }
-    });
-  });
-
-  const editorials =
-    dailyEditorials && dailyEditorials.length > 0
-      ? dailyEditorials.slice(0, 3)
-      : buildFallbackEditorials(hero);
-
-  // 将 3 张每日热点 AI 策展笔记均匀穿插在瀑布流第 3、10、17 位
-  const slots = [2, 9, 16];
-  editorials.forEach((card, idx) => {
-    const pos = slots[idx];
-    if (pos !== undefined && list.length >= pos) {
-      list.splice(pos, 0, { editorial: true, card });
-    } else {
-      list.push({ editorial: true, card });
-    }
-  });
-  return list;
-}
-
-function LibraryPane({ onOpen, onSearch }: { onOpen: (item: CatalogItem) => void; onSearch: (q: string) => void }) {
+function LibraryPane({
+  onOpen,
+  onSearch,
+}: {
+  onOpen: (item: DisplayCatalogItem) => void;
+  onSearch: (q: string) => void;
+}) {
   const [lib, setLib] = useState({ type: '全部', region: '全部', year: '全部', sort: '热度' });
   const [keyword, setKeyword] = useState('');
-  const [items, setItems] = useState<CatalogItem[]>([]);
+  const [items, setItems] = useState<DisplayCatalogItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
@@ -1685,7 +1138,7 @@ function LibraryPane({ onOpen, onSearch }: { onOpen: (item: CatalogItem) => void
         window.dispatchEvent(new CustomEvent('libretv:unauthorized'));
         return;
       }
-      const data = (await res.json()) as { total?: number; items?: CatalogItem[] };
+      const data = (await res.json()) as { total?: number; items?: DisplayCatalogItem[] };
       setTotal(data.total || 0);
       setItems((prev) => (reset ? data.items || [] : [...prev, ...(data.items || [])]));
       setPage(nextPage + 1);
@@ -1694,76 +1147,148 @@ function LibraryPane({ onOpen, onSearch }: { onOpen: (item: CatalogItem) => void
     }
   };
 
-  useEffect(() => { void load(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    void load(true);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const setFilter = (key: keyof typeof lib, val: string) => {
     const next = { ...lib, [key]: val };
     setLib(next);
     void load(true, next, 1);
   };
+
   const shown = keyword.trim()
     ? items.filter((i) => i.t.toLowerCase().includes(keyword.trim().toLowerCase()))
     : items;
 
-  const chip = (on: boolean) => on
-    ? { background: 'var(--a)', color: '#08090b', fontWeight: 600 }
-    : { background: 'rgba(255,255,255,.07)', color: 'rgba(243,239,230,.65)' };
+  const chip = (on: boolean) =>
+    on
+      ? { background: 'var(--a)', color: '#08090b', fontWeight: 600 }
+      : { background: 'rgba(255,255,255,.07)', color: 'rgba(243,239,230,.65)' };
 
   return (
     <div className="px-4 pb-6 pt-4 lg:px-0 lg:pt-6">
-      <form className="glass mb-4 flex max-w-xl items-center gap-2 rounded-xl px-3.5 py-2.5" onSubmit={(e) => { e.preventDefault(); if (keyword.trim()) onSearch(keyword); }}>
-        <input value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder="筛选片名，回车直接全网搜片源" className="flex-1 bg-transparent text-xs text-white placeholder:text-white/40 focus:outline-none lg:text-sm" />
+      <form
+        className="glass mb-4 flex max-w-xl items-center gap-2 rounded-full px-4 py-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (keyword.trim()) onSearch(keyword);
+        }}
+      >
+        <svg className="h-4 w-4 shrink-0 text-white/45" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <path strokeLinecap="round" d="M20 20l-3.5-3.5" />
+        </svg>
+        <input
+          value={keyword}
+          onChange={(e) => setKeyword(e.target.value)}
+          placeholder="筛选片名，回车全网搜片源"
+          className="flex-1 bg-transparent text-xs text-white placeholder:text-white/40 focus:outline-none lg:text-sm"
+        />
         {keyword.trim() && (
-          <button type="submit" className="shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-medium text-[#08090b]" style={{ background: 'var(--a)' }}>
-            搜片
+          <button
+            type="submit"
+            className="shrink-0 rounded-full px-3 py-1 text-[11px] font-medium text-[#08090b]"
+            style={{ background: 'var(--a)' }}
+          >
+            搜索
           </button>
         )}
       </form>
+
       <div className="mb-5 space-y-2.5 text-xs">
         <div className="no-scrollbar flex gap-5 overflow-x-auto border-b border-white/10 pb-2.5">
           {['全部', '电影', '剧集', '动画', '综艺'].map((v) => (
-            <button key={v} type="button" className={lib.type === v ? 'font-semibold text-white' : 'text-white/50 hover:text-white'} onClick={() => setFilter('type', v)}>{v}</button>
+            <button
+              key={v}
+              type="button"
+              className={lib.type === v ? 'font-semibold text-white' : 'text-white/50 hover:text-white'}
+              onClick={() => setFilter('type', v)}
+            >
+              {v}
+            </button>
           ))}
         </div>
         <div className="no-scrollbar flex gap-2 overflow-x-auto">
           {['全部', '大陆', '港台', '欧美', '日韩'].map((v) => (
-            <button key={v} type="button" className="rounded-full px-3 py-1" style={chip(lib.region === v)} onClick={() => setFilter('region', v)}>{v}</button>
+            <button
+              key={v}
+              type="button"
+              className="rounded-full px-3 py-1"
+              style={chip(lib.region === v)}
+              onClick={() => setFilter('region', v)}
+            >
+              {v}
+            </button>
           ))}
         </div>
         <div className="no-scrollbar flex gap-2 overflow-x-auto">
           {['全部', '2026', '2025', '2024', '更早'].map((v) => (
-            <button key={v} type="button" className="rounded-full px-3 py-1 font-mono" style={chip(lib.year === v)} onClick={() => setFilter('year', v)}>{v}</button>
+            <button
+              key={v}
+              type="button"
+              className="rounded-full px-3 py-1 font-mono"
+              style={chip(lib.year === v)}
+              onClick={() => setFilter('year', v)}
+            >
+              {v}
+            </button>
           ))}
         </div>
         <div className="flex items-center justify-between pt-1">
           <div className="flex gap-2">
             {['热度', '评分', '最新'].map((v) => (
-              <button key={v} type="button" className={`rounded-lg px-2.5 py-1 text-[11px] ${lib.sort === v ? 'border border-white/40 bg-white/10 text-white' : 'text-white/45 hover:text-white'}`} onClick={() => setFilter('sort', v)}>按{v}</button>
+              <button
+                key={v}
+                type="button"
+                className={`rounded-lg px-2.5 py-1 text-[11px] ${
+                  lib.sort === v
+                    ? 'border border-white/35 bg-white/10 text-white'
+                    : 'text-white/45 hover:text-white'
+                }`}
+                onClick={() => setFilter('sort', v)}
+              >
+                按{v}
+              </button>
             ))}
           </div>
-          <span className="font-mono text-[10px] text-white/40 lg:text-xs">共 {total} 部 · 按{lib.sort}排序</span>
+          <span className="font-mono text-[10px] text-white/40 lg:text-xs">
+            共 {total} 部 · 按{lib.sort}排序
+          </span>
         </div>
       </div>
-      <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 lg:gap-4">
+
+      <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 lg:gap-4">
         {shown.map((item) => (
-          <button key={`${item.id}-${item.t}`} type="button" className="group text-left transition-transform hover:-translate-y-1 active:scale-95" onClick={() => onOpen(item)}>
-            <div className="relative aspect-[2/3] w-full overflow-hidden rounded-xl border border-white/10" style={{ background: `linear-gradient(160deg, ${item.a}, ${item.b})` }}>
-              {item.poster && (
-                <CinemaImg src={toListPoster(item.poster)} loading="lazy" decoding="async" className="h-full w-full object-cover" />
-              )}
-              {item.d && <span className="absolute right-1.5 top-1.5 rounded bg-black/70 px-1.5 py-0.5 font-mono text-[9px]">{item.d}</span>}
-              {item.r > 0 && <span className="absolute bottom-1.5 left-1.5 rounded bg-black/55 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#ffd27a]">★ {item.r}</span>}
-            </div>
-            <div className="mt-1.5 truncate text-[11px] font-medium lg:text-xs">{item.t}</div>
-          </button>
+          <SiliconPosterCard
+            key={`${item.id}-${item.t}`}
+            title={item.t}
+            poster={item.poster}
+            rating={item.r}
+            ratings={item.ratings}
+            year={item.y}
+            date={item.d}
+            type={item.ty}
+            accent={item.a}
+            onClick={() => onOpen(item)}
+          />
         ))}
       </div>
+
       <div className="mt-6 text-center">
-        {!loading && shown.length === 0 && <p className="py-8 text-xs text-white/40">当前筛选条件下暂无影片</p>}
-        {items.length > 0 && !loading && (
-          <button type="button" className="glass rounded-full px-5 py-2 text-xs text-white/75 hover:bg-white/15" onClick={() => void load(false)}>加载更多</button>
+        {!loading && shown.length === 0 && (
+          <p className="py-8 text-xs text-white/40">当前筛选条件下暂无影片</p>
         )}
-        {loading && <span className="font-mono text-xs text-white/40">片库加载中...</span>}
+        {items.length > 0 && !loading && (
+          <button
+            type="button"
+            className="glass rounded-full px-5 py-2 text-xs text-white/75 hover:bg-white/15"
+            onClick={() => void load(false)}
+          >
+            加载更多
+          </button>
+        )}
+        {loading && <span className="font-mono text-xs text-white/40">片库加载中…</span>}
       </div>
     </div>
   );
@@ -1794,10 +1319,7 @@ function pickMatchedHits(title: string, list: SearchResultItem[]): SearchResultI
   return (matched.length ? matched : list).slice(0, 8);
 }
 
-/**
- * 并发查源（单源 3 秒 AbortController 超时断路 + 渐进回调 + 最快源记忆）：
- * 不再等最慢或失效的源站超时才整体出图，每回来一条有效源即刻更新 UI。
- */
+/** 并发查源（单源 3 秒超时断路 + 渐进回调 + 最快源记忆） */
 async function searchTitleFast(
   title: string,
   sources: SourceConfig[],
@@ -1841,128 +1363,4 @@ async function searchTitleFast(
   );
 
   return pickMatchedHits(title, aggregated);
-}
-
-async function runCurate(
-  q: string,
-  sources: SourceConfig[],
-  yellowFilter: boolean,
-  hooks: {
-    isStale: () => boolean;
-    onStep: (n: number) => void;
-    onMeta: (meta: Partial<CurateMeta>) => void;
-    onNotes: (notes: CuratorNotes) => void;
-    onPickedCount: (count: number) => void;
-    onMovieStatus: (title: string, status: 'pending' | 'ready' | 'withdrawn') => void;
-    onUpsertResult: (item: HitItem) => void;
-    onDone: (missing: string[]) => void;
-  }
-) {
-  const res = await fetch(`/api/ai/curate?q=${encodeURIComponent(q)}`);
-  if (res.status === 401) {
-    window.dispatchEvent(new CustomEvent('libretv:unauthorized'));
-    return;
-  }
-  if (!res.ok || !res.body) {
-    if (!hooks.isStale()) hooks.onDone([]);
-    return;
-  }
-
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = '';
-  const missing: string[] = [];
-  const startedTitles = new Set<string>();
-  const verifyPromises: Promise<void>[] = [];
-
-  const enqueueVerify = (movie: CuratePick, index: number) => {
-    if (!movie?.t || startedTitles.has(movie.t) || hooks.isStale()) return;
-    startedTitles.add(movie.t);
-    hooks.onPickedCount(startedTitles.size);
-    hooks.onMovieStatus(movie.t, 'pending');
-
-    const match = Math.max(82, 97 - index * 3);
-    const task = (async () => {
-      const pushHit = (found: SearchResultItem[]) => {
-        if (!found.length || hooks.isStale()) return;
-        const media = resolveSafeMedia(movie.t, found.find((h) => h.pic)?.pic);
-        hooks.onMovieStatus(movie.t, 'ready');
-        hooks.onUpsertResult({
-          ...movie,
-          s: found.length,
-          match,
-          poster: media.poster,
-          backdrop: media.backdrop,
-          a: media.a,
-          hits: found,
-        });
-      };
-
-      const finalHits = await searchTitleFast(movie.t, sources, yellowFilter, {
-        isStale: hooks.isStale,
-        onProgress: pushHit,
-      });
-      if (hooks.isStale()) return;
-      if (finalHits.length > 0) {
-        pushHit(finalHits);
-      } else {
-        hooks.onMovieStatus(movie.t, 'withdrawn');
-        missing.push(movie.t);
-      }
-    })();
-
-    verifyPromises.push(task);
-  };
-
-  const consume = (block: string) => {
-    const event = /event: (\w+)/.exec(block)?.[1];
-    const dataLine = block.split('\n').find((line) => line.startsWith('data: '));
-    if (!event || !dataLine) return;
-    let data: Record<string, unknown>;
-    try {
-      data = JSON.parse(dataLine.slice(6)) as Record<string, unknown>;
-    } catch {
-      return;
-    }
-    if (hooks.isStale()) return;
-
-    if (event === 'step' && typeof data.index === 'number') {
-      hooks.onStep(data.index);
-      if (typeof data.totalCatalog === 'number') {
-        hooks.onMeta({ totalCatalog: data.totalCatalog });
-      }
-    } else if (event === 'meta') {
-      hooks.onMeta(data as Partial<CurateMeta>);
-    } else if (event === 'movie' && data.movie && typeof data.movie === 'object') {
-      const idx = typeof data.index === 'number' ? data.index : startedTitles.size;
-      enqueueVerify(data.movie as CuratePick, idx);
-    } else if (event === 'movies' && Array.isArray(data.movies)) {
-      (data.movies as CuratePick[]).forEach((m, idx) => enqueueVerify(m, idx));
-    } else if (event === 'notes') {
-      const preface = typeof data.preface === 'string' ? data.preface : '';
-      const advice = typeof data.advice === 'string' ? data.advice : '';
-      const lineup = typeof data.lineup === 'string' ? data.lineup : '';
-      if (preface || advice || lineup) {
-        hooks.onNotes({ preface, advice, lineup });
-      }
-    }
-  };
-
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const parts = buffer.split('\n\n');
-    buffer = parts.pop() || '';
-    parts.forEach(consume);
-  }
-  if (buffer.trim()) consume(buffer);
-  if (hooks.isStale()) return;
-
-  hooks.onStep(3);
-  await Promise.all(verifyPromises);
-
-  if (!hooks.isStale()) {
-    hooks.onDone(missing);
-  }
 }
