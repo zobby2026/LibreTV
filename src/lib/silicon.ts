@@ -345,7 +345,7 @@ export function normalizeSiliconDetails(
   const title = str(obj.name) || str(obj.title);
   const originalName = str(obj.originalName) || str(obj.original_name);
   const otherNames = Array.isArray(obj.otherNames)
-    ? obj.otherNames.map((n) => str(n)).filter(Boolean).slice(0, 6)
+    ? obj.otherNames.map((n) => str(n)).filter(Boolean).slice(0, 20)
     : [];
   const tagline = str(obj.tagline);
   const overview = str(obj.overview);

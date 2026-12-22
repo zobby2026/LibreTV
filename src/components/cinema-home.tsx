@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
+import type { MetaSearchItem } from '@/app/api/silicon/meta-search/route';
 import { api } from '@/lib/client-api';
-import { aggregateResults, type AggregatedGroup } from '@/lib/aggregate-results';
 import { catalog, type CatalogItem } from '@/lib/catalog';
 import { clearAllHistory } from '@/lib/db';
 import { normalizeDirectTitle } from '@/lib/search-intent';
@@ -20,15 +20,19 @@ import {
 } from '@/lib/silicon';
 import { BrandMark, BrandWordmark } from './brand-mark';
 import { ContinueWatching } from './continue-watching';
-import type { DirectSourceFailure } from './direct-search-panel';
 import { HeroCarousel, type HeroSlideItem } from './hero-carousel';
-import { MovieDetailModal } from './movie-detail-modal';
+import {
+  clearMetaSearchHistory,
+  MetaSearchPanel,
+  pushMetaSearchHistory,
+  readMetaSearchHistory,
+} from './meta-search-panel';
+import { MovieDetailModal, prefetchSiliconRawHits } from './movie-detail-modal';
 import { SiliconPosterCard } from './silicon-poster-card';
 import { useToast } from './toast';
 import type { SearchResultItem, SourceConfig } from '@/lib/types';
 
 /** 重组件按需懒加载，缩小首屏体积 */
-const DirectSearchPanel = dynamic(() => import('./direct-search-panel').then((m) => m.DirectSearchPanel), { ssr: false });
 const AccountPanel = dynamic(() => import('./account-panel').then((m) => m.AccountPanel), { ssr: false });
 const SourceManagerDrawer = dynamic(() => import('./source-manager').then((m) => m.SourceManagerDrawer), { ssr: false });
 
@@ -142,16 +146,23 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
     };
   }, []);
 
-  // 单框直搜状态
+  // 纯元数据搜片状态（搜片不搜源）
   const [query, setQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
-  const [directLoading, setDirectLoading] = useState(false);
-  const [directSettled, setDirectSettled] = useState(0);
-  const [directGroups, setDirectGroups] = useState<AggregatedGroup[]>([]);
-  const [directFailures, setDirectFailures] = useState<DirectSourceFailure[]>([]);
-  const directRunId = useRef(0);
-  const directAbortRef = useRef<AbortController | null>(null);
+  const [hasSearched, setHasSearched] = useState(false);
+  const [metaLoading, setMetaLoading] = useState(false);
+  const [metaItems, setMetaItems] = useState<MetaSearchItem[]>([]);
+  const [metaError, setMetaError] = useState('');
+  const [searchProgress, setSearchProgress] = useState(0);
+  const [searchHistory, setSearchHistory] = useState<string[]>([]);
+  const searchSeqRef = useRef(0);
+  const searchAbortRef = useRef<AbortController | null>(null);
+  const progressTimerRef = useRef<number | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    setSearchHistory(readMetaSearchHistory());
+  }, []);
 
   const [scrolled, setScrolled] = useState(false);
   const railRef = useRef<HTMLDivElement>(null);
@@ -314,108 +325,109 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
     rail.scrollTo({ left: target * rail.clientWidth, behavior: 'smooth' });
   };
 
-  const startDirectSearch = (q: string) => {
+  // 桌面端 Cmd/Ctrl+K 快速呼出搜索
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen(true);
+        window.setTimeout(() => searchInputRef.current?.focus(), 60);
+      } else if (e.key === 'Escape' && searchOpen && !active) {
+        setSearchOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [searchOpen, active]);
+
+  const stopProgressTimer = () => {
+    if (progressTimerRef.current !== null) {
+      window.clearInterval(progressTimerRef.current);
+      progressTimerRef.current = null;
+    }
+  };
+
+  const startMetaSearch = (q: string) => {
     const text = normalizeDirectTitle(q).slice(0, 100);
     if (!text) return;
-    const runId = ++directRunId.current;
-    directAbortRef.current?.abort();
+    const seq = ++searchSeqRef.current;
+    searchAbortRef.current?.abort();
     const controller = new AbortController();
-    directAbortRef.current = controller;
+    searchAbortRef.current = controller;
 
     setQuery(text);
     setSearchOpen(true);
-    setDirectLoading(true);
-    setDirectSettled(0);
-    setDirectGroups([]);
-    setDirectFailures([]);
+    setHasSearched(true);
+    setMetaLoading(true);
+    setMetaItems([]);
+    setMetaError('');
+    setSearchHistory(pushMetaSearchHistory(text));
 
-    const ordered = sortSourcesBySpeed(selectedSources);
-    if (ordered.length === 0) {
-      setDirectLoading(false);
-      return;
-    }
+    stopProgressTimer();
+    setSearchProgress(12);
+    progressTimerRef.current = window.setInterval(() => {
+      setSearchProgress((prev) => {
+        const remain = 88 - prev;
+        if (remain <= 0.5) return prev;
+        return Math.min(88, prev + Math.max(1.8, remain * 0.24));
+      });
+    }, 150);
 
-    const collected: SearchResultItem[] = [];
-    const seenKeys = new Set<string>();
-    const fails: DirectSourceFailure[] = [];
-    let settled = 0;
-
-    void api
-      .search(text, ordered, yellowFilter, {
-        signal: controller.signal,
-        onSource: (outcome) => {
-          if (directRunId.current !== runId) return;
-          settled += 1;
-          setDirectSettled(settled);
-          if (outcome.ok) {
-            let changed = false;
-            for (const item of outcome.list) {
-              const k = `${item.sourceKey}:${item.vodId}`;
-              if (seenKeys.has(k)) continue;
-              seenKeys.add(k);
-              collected.push(item);
-              changed = true;
-            }
-            if (changed) {
-              const sorted = [...collected].sort((a, b) => {
-                const an = (a.name || '').trim().toLowerCase();
-                const bn = (b.name || '').trim().toLowerCase();
-                const ql = text.toLowerCase();
-                const ae = an === ql ? 2 : an.includes(ql) ? 1 : 0;
-                const be = bn === ql ? 2 : bn.includes(ql) ? 1 : 0;
-                return be - ae;
-              });
-              setDirectGroups(aggregateResults(sorted));
-            }
-          } else {
-            const src = ordered.find((s) => s.key === outcome.sourceKey);
-            fails.push({
-              sourceKey: outcome.sourceKey,
-              name: src?.name || outcome.sourceKey,
-              timedOut: outcome.timedOut,
-            });
-            setDirectFailures([...fails]);
-          }
-        },
+    void fetch(`/api/silicon/meta-search?q=${encodeURIComponent(text)}`, {
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        if (!res.ok) throw new Error('search failed');
+        return (await res.json()) as { items?: MetaSearchItem[] };
       })
-      .then((finalRes) => {
-        if (directRunId.current !== runId) return;
-        if (finalRes.list?.length && collected.length === 0) {
-          setDirectGroups(aggregateResults(finalRes.list));
-        }
+      .then((data) => {
+        if (searchSeqRef.current !== seq) return;
+        setMetaItems(Array.isArray(data.items) ? data.items : []);
       })
-      .catch(() => {
-        /* 取消或网络异常静默收尾 */
+      .catch((err) => {
+        if (searchSeqRef.current !== seq || (err instanceof Error && err.name === 'AbortError')) return;
+        setMetaError('片源检索暂不可用，请稍后重试');
       })
       .finally(() => {
-        if (directRunId.current === runId) {
-          setDirectLoading(false);
-        }
+        if (searchSeqRef.current !== seq) return;
+        stopProgressTimer();
+        setSearchProgress(100);
+        setMetaLoading(false);
+        window.setTimeout(() => {
+          if (searchSeqRef.current === seq) setSearchProgress(0);
+        }, 220);
       });
   };
 
-  const openDirectGroup = (group: AggregatedGroup) => {
-    const first = group.items[0];
-    const safePoster =
-      group.pic && /^https?:\/\//i.test(group.pic)
-        ? `/api/proxy-img?url=${encodeURIComponent(group.pic)}`
-        : group.pic || '';
-    const pseudoItem: DisplayCatalogItem = {
-      id: first ? `${first.sourceKey}_${first.vodId}` : group.key,
-      t: group.name,
-      y: Number(group.year) || 0,
-      d: group.year || '',
-      r: 0,
-      a: '#dba64a',
+  const clearMetaSearch = () => {
+    searchSeqRef.current += 1;
+    searchAbortRef.current?.abort();
+    stopProgressTimer();
+    setSearchProgress(0);
+    setQuery('');
+    setHasSearched(false);
+    setMetaLoading(false);
+    setMetaItems([]);
+    setMetaError('');
+  };
+
+  const openMetaItemDetail = (item: MetaSearchItem) => {
+    prefetchSiliconRawHits(item.title);
+    const displayItem: DisplayCatalogItem = {
+      id: item.id,
+      t: item.title,
+      y: item.year,
+      d: item.year ? String(item.year) : '',
+      r: item.rating || 0,
+      a: '#E8A856',
       b: '#0d0f14',
-      ty: group.typeName || '影视',
-      poster: safePoster,
-      backdrop: safePoster,
-      w: group.remarks || '',
+      ty: item.mediaType === 'tv' ? '剧集' : '电影',
+      poster: item.posterProxy || item.posterDirect,
+      backdrop: item.backdropProxy || item.backdropDirect || item.posterProxy || item.posterDirect,
+      w: item.overview,
+      ratings: item.ratings,
     };
-    setActive(pseudoItem);
-    setHits(group.items);
-    setHitsLoading(false);
+    void openDetail(displayItem);
   };
 
   const openSearchOverlay = () => {
@@ -424,9 +436,11 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
   };
 
   const closeSearch = () => {
-    directRunId.current += 1;
-    directAbortRef.current?.abort();
-    setDirectLoading(false);
+    searchSeqRef.current += 1;
+    searchAbortRef.current?.abort();
+    stopProgressTimer();
+    setSearchProgress(0);
+    setMetaLoading(false);
     setSearchOpen(false);
   };
 
@@ -434,13 +448,14 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
     e.preventDefault();
     const raw = query.trim();
     if (!raw) {
-      toast('请输入片名后搜索', 'info');
+      openSearchOverlay();
       return;
     }
-    startDirectSearch(raw);
+    startMetaSearch(raw);
   };
 
   const openDetail = async (movie: DisplayCatalogItem) => {
+    prefetchSiliconRawHits(movie.t);
     setActive(movie);
     setHits([]);
     setHitsLoading(true);
@@ -652,7 +667,7 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
         )}
 
         {tab === 'library' && (
-          <LibraryPane onOpen={(item) => void openDetail(item)} onSearch={startDirectSearch} />
+          <LibraryPane onOpen={(item) => void openDetail(item)} onSearch={startMetaSearch} />
         )}
 
         {tab === 'live' && (
@@ -679,10 +694,10 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
         )}
       </div>
 
-      {/* 全网多源直搜浮层 */}
+      {/* 纯元数据搜片浮层（搜片不搜源 + 7大平台榜 + 大家都在搜 + 历史） */}
       {searchOpen && (
         <div className="fixed inset-0 z-40 overflow-y-auto bg-[#08090b]/96 backdrop-blur-md">
-          <div className="mx-auto min-h-screen max-w-5xl px-4 pb-16 pt-4 lg:px-8 lg:pt-6">
+          <div className="mx-auto min-h-screen max-w-6xl px-4 pb-16 pt-4 lg:px-8 lg:pt-6">
             <div className="mb-5 flex items-center gap-2.5">
               <button
                 type="button"
@@ -696,23 +711,48 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
               </button>
               <form
                 onSubmit={handleSearchSubmit}
-                className="flex min-w-0 flex-1 items-center gap-2 rounded-full border border-white/15 bg-[#101218] px-4 py-2 focus-within:border-[#dba64a]/65"
+                className="relative flex min-w-0 flex-1 items-center gap-2 overflow-hidden rounded-full border border-white/15 bg-[#101218] px-4 py-2 focus-within:border-[#E8A856]/65"
               >
-                <svg className="h-4 w-4 shrink-0 text-white/45" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                {searchProgress > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-0 left-0 bg-gradient-to-r from-[#E8A856]/10 to-[#E8A856]/25 transition-all duration-150"
+                    style={{ width: `${Math.min(100, Math.round(searchProgress))}%` }}
+                  />
+                )}
+                <svg className="relative z-10 h-4 w-4 shrink-0 text-white/45" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true">
                   <circle cx="11" cy="11" r="7" />
                   <path strokeLinecap="round" d="M20 20l-3.5-3.5" />
                 </svg>
                 <input
                   ref={searchInputRef}
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="输入片名，回车并发搜源"
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setQuery(v);
+                    if (!v.trim() && hasSearched) {
+                      clearMetaSearch();
+                    }
+                  }}
+                  placeholder="搜索电影、剧集或原名"
                   enterKeyHint="search"
-                  className="min-w-0 flex-1 bg-transparent text-sm text-[#f3efe6] placeholder:text-white/40 focus:outline-none"
+                  className="relative z-10 min-w-0 flex-1 bg-transparent text-sm text-[#f3efe6] placeholder:text-white/40 focus:outline-none"
                 />
+                {query && !metaLoading && (
+                  <button
+                    type="button"
+                    aria-label="清空"
+                    onClick={clearMetaSearch}
+                    className="relative z-10 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/15 text-white/70 hover:bg-white/25 hover:text-white"
+                  >
+                    <svg className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
+                      <path strokeLinecap="round" d="M6 6l12 12M18 6L6 18" />
+                    </svg>
+                  </button>
+                )}
                 <button
                   type="submit"
-                  className="shrink-0 rounded-full px-3.5 py-1 text-xs font-medium text-[#08090b] transition hover:brightness-110"
+                  className="relative z-10 shrink-0 rounded-full px-3.5 py-1 text-xs font-medium text-[#08090b] transition hover:brightness-110"
                   style={{ background: 'var(--a)' }}
                 >
                   搜索
@@ -720,27 +760,20 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
               </form>
             </div>
 
-            {query.trim() ? (
-              <DirectSearchPanel
-                query={query}
-                loading={directLoading}
-                settledCount={directSettled}
-                totalSources={selectedSources.length}
-                groups={directGroups}
-                failures={directFailures}
-                hasSources={selectedSources.length > 0}
-                onOpenGroup={openDirectGroup}
-                onSwitchToAi={(q) => startDirectSearch(q)}
-                onOpenSettings={() => {
-                  closeSearch();
-                  setSettingsOpen(true);
-                }}
-              />
-            ) : (
-              <div className="py-16 text-center text-xs text-white/45">
-                输入电影、剧集或动画片名，并发检索全部启用片源。
-              </div>
-            )}
+            <MetaSearchPanel
+              query={query}
+              hasSearched={hasSearched}
+              loading={metaLoading}
+              items={metaItems}
+              error={metaError}
+              history={searchHistory}
+              onClearHistory={() => {
+                clearMetaSearchHistory();
+                setSearchHistory([]);
+              }}
+              onSearchWord={(word) => startMetaSearch(word)}
+              onSelectItem={openMetaItemDetail}
+            />
           </div>
         </div>
       )}

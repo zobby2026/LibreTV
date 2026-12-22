@@ -1,11 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SiliconProbeResult } from '@/app/api/silicon/probe/route';
 import type { SiliconEpisodeMeta, SiliconSeasonPayload } from '@/app/api/silicon/season/route';
 import type { SiliconSourceHit } from '@/app/api/silicon/search/route';
+import type { CleanedPlayRoute } from '@/lib/cms-routes';
 import { findEpisodeIndexInRoute, isAirDateUnaired, isSpecialEpisodeName } from '@/lib/episode-matcher';
+import { extractPosterPaint, type PosterPaint } from '@/lib/palette';
 import {
   inferSiliconMediaType,
   type SiliconCastMember,
@@ -54,13 +56,16 @@ interface ScoredHit {
   hasDirectRoute: boolean;
   probeUrl?: string;
   episodes?: { name: string; url: string }[];
+  routes?: CleanedPlayRoute[];
   probe?: SiliconProbeResult;
   sortScore: number;
 }
 
 const MATCH_CACHE_TTL_MS = 10 * 60 * 1000;
 const matchCache = new Map<string, { ts: number; rawHits: SiliconSourceHit[] }>();
+const inflightPrefetch = new Map<string, Promise<SiliconSourceHit[]>>();
 const SEASON_CN_NUMS = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'];
+const TRAILER_EP_RE = /(预告|先导|trailer|teaser|\bpv\b)/i;
 
 function getCachedRawHits(term: string): SiliconSourceHit[] | null {
   const key = term.trim().toLowerCase();
@@ -80,9 +85,48 @@ function setCachedRawHits(term: string, rawHits: SiliconSourceHit[]): void {
   matchCache.set(key, { ts: Date.now(), rawHits });
 }
 
+async function fetchSiliconRawHits(wd: string): Promise<SiliconSourceHit[]> {
+  const clean = wd.trim();
+  if (!clean) return [];
+  const cached = getCachedRawHits(clean);
+  if (cached) return cached;
+
+  const key = clean.toLowerCase();
+  const pending = inflightPrefetch.get(key);
+  if (pending) return pending;
+
+  const job = fetch(`/api/silicon/search?wd=${encodeURIComponent(clean)}`)
+    .then(async (res) => {
+      if (!res.ok) return [];
+      const data = (await res.json()) as { rawHits?: SiliconSourceHit[] };
+      const hits = Array.isArray(data.rawHits) ? data.rawHits : [];
+      setCachedRawHits(clean, hits);
+      return hits;
+    })
+    .catch(() => [])
+    .finally(() => {
+      inflightPrefetch.delete(key);
+    });
+
+  inflightPrefetch.set(key, job);
+  return job;
+}
+
+/** 卡片点击/悬停预热 CMS 片源匹配，进入详情页可直接 0ms 命中 P0 缓存 */
+export function prefetchSiliconRawHits(title: string): void {
+  const clean = (title || '').trim();
+  if (!clean) return;
+  if (getCachedRawHits(clean)) return;
+  void fetchSiliconRawHits(clean);
+}
+
 function toHeroMedia(url?: string): string {
   if (!url) return '';
   return url.replace('/api/img/original/', '/api/img/w780/');
+}
+
+function upgradeStillToHighRes(url: string): string {
+  return url.replace('/t/p/w780/', '/t/p/w1280/').replace('/t/p/w500/', '/t/p/w1280/');
 }
 
 function formatRuntime(minutes: number): string {
@@ -116,6 +160,10 @@ function ProxyImg({
   const [stage, setStage] = useState<'proxy' | 'direct' | 'none'>(
     proxyUrl ? 'proxy' : directUrl ? 'direct' : 'none'
   );
+  useEffect(() => {
+    setStage(proxyUrl ? 'proxy' : directUrl ? 'direct' : 'none');
+  }, [proxyUrl, directUrl]);
+
   const src = stage === 'proxy' ? proxyUrl : stage === 'direct' ? directUrl : '';
   if (!src || stage === 'none') return null;
 
@@ -211,21 +259,6 @@ function StudioBadge({ studio }: { studio: SiliconStudio }) {
   );
 }
 
-async function fetchSiliconRawHits(wd: string): Promise<SiliconSourceHit[]> {
-  const cached = getCachedRawHits(wd);
-  if (cached) return cached;
-  try {
-    const res = await fetch(`/api/silicon/search?wd=${encodeURIComponent(wd)}`);
-    if (!res.ok) return [];
-    const data = (await res.json()) as { rawHits?: SiliconSourceHit[] };
-    const hits = Array.isArray(data.rawHits) ? data.rawHits : [];
-    setCachedRawHits(wd, hits);
-    return hits;
-  } catch {
-    return [];
-  }
-}
-
 function collectAliasSearchTerms(details: SiliconMovieDetails | null, primaryTitle: string): string[] {
   if (!details) return [];
   const seen = new Set<string>([normalizeTitleForMatch(primaryTitle)]);
@@ -257,11 +290,31 @@ function collectAliasSearchTerms(details: SiliconMovieDetails | null, primaryTit
   return out;
 }
 
+function findCmsTrailerUrl(hits: SiliconSourceHit[]): string {
+  for (const h of hits) {
+    for (const r of h.routes || []) {
+      if (!r.isDirect) continue;
+      for (const ep of r.episodes || []) {
+        if (
+          TRAILER_EP_RE.test(ep.name) &&
+          ep.url &&
+          !/\.(html?|php)(\?|#|$)/i.test(ep.url) &&
+          /\.mp4(\?|#|$)/i.test(ep.url)
+        ) {
+          return ep.url;
+        }
+      }
+    }
+  }
+  return '';
+}
+
 /**
- * 映匣风格影片详情弹窗（适配桌面端双栏 + 移动端单栏）：
- * - 已移除右栏片源列表，切换源收进选集旁小胶囊弹窗（电影收进主操作栏）
- * - 自动拉取分季选集缩略图（still）与简介（overview），支持正序/倒序与待播禁点
- * - 保留 P0/P1/P2 多阶段片源匹配、切季重评补搜、0~100 打分与 Top 6 实时探活优选
+ * 映匣风格影片详情页 / 弹窗（桌面端双栏 + 移动端单栏）：
+ * - Hero 背景静音自动播放预告片（IMDb GraphQL + CMS MP4 兜底，视口离开自动暂停，进正片立即释放）
+ * - 海报主色调自适应取色融合 Hero 渐变
+ * - TMDB 16:9 选集预览横滑卡 + 紧凑网格切换 + 独立「先导 / 花絮」栏 + 跨源三级回退
+ * - 剧照图集 16:9 横滑轨道 + 高清全屏灯箱（支持键盘与左右翻页）
  */
 export function MovieDetailModal({
   movie,
@@ -277,33 +330,70 @@ export function MovieDetailModal({
   const isPage = variant === 'page';
   const shareType = inferSiliconMediaType(movieType);
   const shareHref = `/title/${encodeURIComponent(shareType)}/${encodeURIComponent(String(movieId))}?t=${encodeURIComponent(movie.t)}${movie.y ? `&y=${encodeURIComponent(String(movie.y))}` : ''}`;
+
   const [copiedLink, setCopiedLink] = useState(false);
   const [details, setDetails] = useState<SiliconMovieDetails | null>(null);
   const [detailsLoading, setDetailsLoading] = useState(true);
   const [backdropFailed, setBackdropFailed] = useState(false);
+  const [heroPaint, setHeroPaint] = useState<PosterPaint>({
+    color: '#0b0c10',
+    rgb: '11, 12, 16',
+    isDark: true,
+  });
 
   const [overviewExpanded, setOverviewExpanded] = useState(false);
-  const [lightboxStill, setLightboxStill] = useState<{ proxyUrl: string; directUrl: string } | null>(null);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [showLowMatchSources, setShowLowMatchSources] = useState(false);
   const [selectedSeasonIdx, setSelectedSeasonIdx] = useState(0);
   const [selectedSourceKey, setSelectedSourceKey] = useState<string | null>(null);
   const [sourcePickerOpen, setSourcePickerOpen] = useState(false);
   const [episodeSortOrder, setEpisodeSortOrder] = useState<'asc' | 'desc'>('asc');
+  const [episodeViewMode, setEpisodeViewMode] = useState<'cards' | 'grid'>('cards');
   const [seasonEpisodes, setSeasonEpisodes] = useState<SiliconEpisodeMeta[]>([]);
   const [seasonLoading, setSeasonLoading] = useState(false);
   const seasonCacheRef = useRef<Map<string, SiliconEpisodeMeta[]>>(new Map());
   const sourcePickerRef = useRef<HTMLDivElement | null>(null);
+  const episodeRailRef = useRef<HTMLDivElement | null>(null);
 
   const [siliconHits, setSiliconHits] = useState<SiliconSourceHit[]>([]);
   const [matchingPhase, setMatchingPhase] = useState<'idle' | 'p1' | 'p2' | 'done'>('idle');
   const [probeMap, setProbeMap] = useState<Record<string, SiliconProbeResult>>({});
   const matchSeqRef = useRef(0);
 
-  const [trailerOpen, setTrailerOpen] = useState(false);
-  const [trailerLoading, setTrailerLoading] = useState(false);
-  const [trailerUrl, setTrailerUrl] = useState('');
-  const [trailerTitle, setTrailerTitle] = useState('');
-  const [trailerError, setTrailerError] = useState('');
+  // Hero 背景静音自动播放预告片状态
+  const heroBoxRef = useRef<HTMLDivElement | null>(null);
+  const heroVideoRef = useRef<HTMLVideoElement | null>(null);
+  const trailerPausedByScrollRef = useRef(false);
+  const trailerUserPausedRef = useRef(false);
+  const [heroTrailerUrl, setHeroTrailerUrl] = useState('');
+  const [trailerPlaying, setTrailerPlaying] = useState(false);
+  const [trailerMuted, setTrailerMuted] = useState(true);
+  const [trailerPaused, setTrailerPaused] = useState(false);
+  const [trailerEnded, setTrailerEnded] = useState(false);
+  const [trailerDisabled, setTrailerDisabled] = useState(false);
+
+  const stopHeroTrailer = useCallback(() => {
+    const vid = heroVideoRef.current;
+    if (vid) {
+      try {
+        vid.pause();
+        vid.removeAttribute('src');
+        vid.load();
+      } catch {
+        /* 忽略卸载异常 */
+      }
+    }
+    setTrailerPlaying(false);
+    setTrailerPaused(true);
+  }, []);
+
+  const triggerPlay = useCallback(
+    (hit: SearchResultItem, opts?: { index?: number; episodeUrl?: string }) => {
+      stopHeroTrailer();
+      onPlay(hit, opts);
+    },
+    [onPlay, stopHeroTrailer]
+  );
 
   useEffect(() => {
     const seq = ++matchSeqRef.current;
@@ -313,21 +403,26 @@ export function MovieDetailModal({
     setBackdropFailed(false);
     setDetailsLoading(true);
     setOverviewExpanded(false);
-    setLightboxStill(null);
+    setLightboxIndex(null);
     setShowLowMatchSources(false);
     setSelectedSeasonIdx(0);
     setSelectedSourceKey(null);
     setSourcePickerOpen(false);
     setEpisodeSortOrder('asc');
+    setEpisodeViewMode('cards');
     setSeasonEpisodes([]);
     setSeasonLoading(false);
     setSiliconHits([]);
     setProbeMap({});
     setMatchingPhase('p1');
-    setTrailerOpen(false);
-    setTrailerUrl('');
-    setTrailerTitle('');
-    setTrailerError('');
+    setHeroTrailerUrl('');
+    setTrailerPlaying(false);
+    setTrailerMuted(true);
+    setTrailerPaused(false);
+    setTrailerEnded(false);
+    setTrailerDisabled(false);
+    trailerPausedByScrollRef.current = false;
+    trailerUserPausedRef.current = false;
 
     const detailsPromise = fetchSiliconDetailsCached(movieId, movieType, movie.t).then((res) => {
       if (!cancelled && seq === matchSeqRef.current) setDetails(res);
@@ -447,8 +542,117 @@ export function MovieDetailModal({
 
     return () => {
       cancelled = true;
+      stopHeroTrailer();
     };
-  }, [movieId, movie.t, movieType, movie.y]);
+  }, [movieId, movie.t, movieType, movie.y, stopHeroTrailer]);
+
+  // 自动解析 Hero 预告片（IMDb GraphQL 优先，失败再尝试 CMS MP4 预告兜底）
+  const trailerKey = details?.trailer?.key || details?.imdbID || '';
+  useEffect(() => {
+    if (trailerDisabled) return;
+    let cancelled = false;
+
+    const loadTrailer = async () => {
+      if (trailerKey && /^tt\d+$/.test(trailerKey)) {
+        try {
+          const res = await fetch(`/api/silicon/trailer?id=${encodeURIComponent(trailerKey)}`);
+          if (res.ok) {
+            const data = (await res.json()) as {
+              found?: boolean;
+              trailer?: { streamUrl?: string };
+            };
+            if (!cancelled && data.found && data.trailer?.streamUrl) {
+              setHeroTrailerUrl(data.trailer.streamUrl);
+              return;
+            }
+          }
+        } catch {
+          /* 继续尝试 CMS 预告兜底 */
+        }
+      }
+
+      if (!cancelled && siliconHits.length > 0) {
+        const cmsTrailer = findCmsTrailerUrl(siliconHits);
+        if (cmsTrailer) {
+          setHeroTrailerUrl(cmsTrailer);
+        }
+      }
+    };
+
+    void loadTrailer();
+    return () => {
+      cancelled = true;
+    };
+  }, [trailerKey, siliconHits, trailerDisabled]);
+
+  // Hero 预告片 10 秒起播超时保护
+  useEffect(() => {
+    if (!heroTrailerUrl || trailerPlaying || trailerDisabled || trailerEnded) return;
+    const timer = window.setTimeout(() => {
+      if (!trailerPlaying) {
+        setTrailerDisabled(true);
+        stopHeroTrailer();
+      }
+    }, 10000);
+    return () => window.clearTimeout(timer);
+  }, [heroTrailerUrl, trailerPlaying, trailerDisabled, trailerEnded, stopHeroTrailer]);
+
+  // Hero 滚动离开视口自动暂停 / 滚回自动恢复
+  useEffect(() => {
+    const el = heroBoxRef.current;
+    if (!el || !heroTrailerUrl || trailerDisabled) return;
+    if (typeof IntersectionObserver === 'undefined') return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        const vid = heroVideoRef.current;
+        if (!entry || !vid) return;
+
+        if (entry.intersectionRatio < 0.3) {
+          if (!vid.paused) {
+            trailerPausedByScrollRef.current = true;
+            vid.pause();
+            setTrailerPaused(true);
+          }
+        } else if (entry.intersectionRatio >= 0.5) {
+          if (trailerPausedByScrollRef.current && !trailerUserPausedRef.current && !trailerEnded) {
+            trailerPausedByScrollRef.current = false;
+            void vid.play().catch(() => {});
+            setTrailerPaused(false);
+          }
+        }
+      },
+      { threshold: [0, 0.3, 0.5, 1] }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [heroTrailerUrl, trailerDisabled, trailerEnded]);
+
+  const rawBanner =
+    details?.backdropProxy ||
+    details?.backdropDirect ||
+    details?.heroPosterProxy ||
+    details?.heroPosterDirect ||
+    movie.backdrop ||
+    details?.posterProxy ||
+    movie.poster ||
+    '';
+  const bannerUrl = !backdropFailed ? toHeroMedia(rawBanner) : toHeroMedia(movie.poster || '');
+
+  // 海报主色调自适应取色
+  useEffect(() => {
+    const sampleSource = details?.heroPosterProxy || details?.posterProxy || bannerUrl;
+    if (!sampleSource) return;
+    let cancelled = false;
+    void extractPosterPaint(sampleSource).then((paint) => {
+      if (!cancelled) setHeroPaint(paint);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [details?.heroPosterProxy, details?.posterProxy, bannerUrl]);
 
   const matchTarget = useMemo<MatchTarget>(
     () => ({
@@ -492,7 +696,8 @@ export function MovieDetailModal({
         emaLatencyMs: number;
       }>,
       probeUrl?: string,
-      episodes?: { name: string; url: string }[]
+      episodes?: { name: string; url: string }[],
+      routes?: CleanedPlayRoute[]
     ) => {
       const probe = probeMap[key];
       const hasDirectRoute = candidateExtra.hasDirectRoute !== false;
@@ -545,6 +750,7 @@ export function MovieDetailModal({
           hasDirectRoute,
           probeUrl,
           episodes,
+          routes,
           probe,
           sortScore,
         });
@@ -579,7 +785,8 @@ export function MovieDetailModal({
           emaLatencyMs: s.emaLatencyMs,
         },
         probeUrl,
-        episodes
+        episodes,
+        s.routes
       );
     }
 
@@ -661,17 +868,6 @@ export function MovieDetailModal({
     };
   }, [matchTarget.runtimeMinutes, scoredHits]);
 
-  const rawBanner =
-    details?.backdropProxy ||
-    details?.backdropDirect ||
-    details?.heroPosterProxy ||
-    details?.heroPosterDirect ||
-    movie.backdrop ||
-    details?.posterProxy ||
-    movie.poster ||
-    '';
-  const bannerUrl = !backdropFailed ? toHeroMedia(rawBanner) : toHeroMedia(movie.poster || '');
-
   const rating = details?.rating || movie.r || 0;
   const voteCount = details?.voteCount || 0;
   const releaseDate = details?.releaseDate || movie.d || (movie.y ? String(movie.y) : '');
@@ -683,14 +879,28 @@ export function MovieDetailModal({
   const studios = details?.studios || [];
   const seasons = details?.seasons || [];
   const activeSeason = seasons[selectedSeasonIdx] ?? seasons[0];
-  const trailerKey = details?.trailer?.key || details?.imdbID || '';
-  const hasTrailer = Boolean(trailerKey && /^tt\d+$/.test(trailerKey));
+
+  // 灯箱键盘支持（← / → / Esc）
+  useEffect(() => {
+    if (lightboxIndex === null || stills.length === 0) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setLightboxIndex(null);
+      } else if (e.key === 'ArrowLeft') {
+        setLightboxIndex((prev) => (prev === null ? null : (prev - 1 + stills.length) % stills.length));
+      } else if (e.key === 'ArrowRight') {
+        setLightboxIndex((prev) => (prev === null ? null : (prev + 1) % stills.length));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lightboxIndex, stills.length]);
 
   const highMatchHits = scoredHits.filter((s) => s.assessment.score >= 50);
   const lowMatchHits = scoredHits.filter((s) => s.assessment.score < 50);
   const displayedHits =
     highMatchHits.length > 0 && !showLowMatchSources ? highMatchHits : scoredHits;
-  const bestHit = scoredHits.find((s) => s.probe?.ok) ?? scoredHits[0] ?? null;
+  const bestHit = scoredHits.find((s) => s.probe?.ok && s.assessment.score >= 50) ?? highMatchHits[0] ?? scoredHits[0] ?? null;
   const activeHit = (selectedSourceKey && scoredHits.find((s) => s.key === selectedSourceKey)) || bestHit;
 
   // 拉取当前季的 TMDB 选集缩略图与简介
@@ -811,32 +1021,34 @@ export function MovieDetailModal({
     }
   };
 
-  const toggleTrailer = async () => {
-    if (trailerOpen) {
-      setTrailerOpen(false);
+  const toggleTrailerMute = () => {
+    const vid = heroVideoRef.current;
+    if (!vid) return;
+    const next = !trailerMuted;
+    vid.muted = next;
+    setTrailerMuted(next);
+  };
+
+  const toggleTrailerPlayPause = () => {
+    const vid = heroVideoRef.current;
+    if (!vid) return;
+    if (trailerEnded) {
+      vid.currentTime = 0;
+      setTrailerEnded(false);
+      trailerUserPausedRef.current = false;
+      void vid.play().catch(() => {});
+      setTrailerPaused(false);
       return;
     }
-    setTrailerOpen(true);
-    if (trailerUrl || !trailerKey) return;
-
-    setTrailerLoading(true);
-    setTrailerError('');
-    try {
-      const res = await fetch(`/api/silicon/trailer?id=${encodeURIComponent(trailerKey)}`);
-      const data = (await res.json()) as {
-        found?: boolean;
-        trailer?: { streamUrl?: string; title?: string };
-      };
-      if (data.found && data.trailer?.streamUrl) {
-        setTrailerUrl(data.trailer.streamUrl);
-        setTrailerTitle(data.trailer.title || '官方预告片');
-      } else {
-        setTrailerError('暂无可播放的预告片');
-      }
-    } catch {
-      setTrailerError('预告片加载失败，请稍后重试');
-    } finally {
-      setTrailerLoading(false);
+    if (vid.paused) {
+      trailerUserPausedRef.current = false;
+      trailerPausedByScrollRef.current = false;
+      void vid.play().catch(() => {});
+      setTrailerPaused(false);
+    } else {
+      trailerUserPausedRef.current = true;
+      vid.pause();
+      setTrailerPaused(true);
     }
   };
 
@@ -852,17 +1064,29 @@ export function MovieDetailModal({
     });
   };
 
-  const quickEpisodes = useMemo(() => {
+  // 分离正片与特辑（先导/花絮/加更/纯享）
+  const { quickEpisodes, specialEpisodes } = useMemo(() => {
     const eps = activeHit?.episodes || [];
-    if (eps.length <= 1) return [];
-    const regular = eps
-      .map((ep, idx) => ({ ...ep, originalIndex: idx }))
-      .filter((ep) => !isSpecialEpisodeName(ep.name));
-    const list =
+    const regular: Array<{ name: string; url: string; originalIndex: number }> = [];
+    const specials: Array<{ name: string; url: string; originalIndex: number }> = [];
+
+    eps.forEach((ep, idx) => {
+      if (isSpecialEpisodeName(ep.name)) {
+        specials.push({ ...ep, originalIndex: idx });
+      } else {
+        regular.push({ ...ep, originalIndex: idx });
+      }
+    });
+
+    const baseList =
       regular.length > 0
         ? regular.slice(0, 120)
         : eps.map((ep, idx) => ({ ...ep, originalIndex: idx })).slice(0, 120);
-    return episodeSortOrder === 'desc' ? [...list].reverse() : list;
+
+    return {
+      quickEpisodes: episodeSortOrder === 'desc' ? [...baseList].reverse() : baseList,
+      specialEpisodes: specials.slice(0, 30),
+    };
   }, [activeHit?.episodes, episodeSortOrder]);
 
   const orderedSeasonEpisodes = useMemo(() => {
@@ -870,17 +1094,66 @@ export function MovieDetailModal({
     return episodeSortOrder === 'desc' ? [...seasonEpisodes].reverse() : seasonEpisodes;
   }, [episodeSortOrder, seasonEpisodes]);
 
+  // 点击选集三级自动回退：当前源当前线路 → 当前源其他线路 → 其他 >=50 分未失效源
   const handleQuickEpisodeClick = (epIdx: number, epNumber?: number, airDate?: string) => {
     if (isAirDateUnaired(airDate)) return;
     if (!activeHit) return;
-    const routeEps = activeHit.episodes || [];
-    const alignedIdx =
-      epNumber && routeEps.length > 0
-        ? findEpisodeIndexInRoute(routeEps, epNumber, airDate || activeSeason?.airDate)
-        : -1;
-    const targetIdx = alignedIdx >= 0 ? alignedIdx : epIdx;
-    const targetEp = routeEps[targetIdx];
-    onPlay(activeHit.hit, { index: targetIdx, episodeUrl: targetEp?.url });
+
+    const targetAir = airDate || activeSeason?.airDate;
+
+    // 1. 当前源当前线路
+    const primaryEps = activeHit.episodes || [];
+    if (epNumber && primaryEps.length > 0) {
+      const idx = findEpisodeIndexInRoute(primaryEps, epNumber, targetAir);
+      if (idx >= 0) {
+        triggerPlay(activeHit.hit, { index: idx, episodeUrl: primaryEps[idx]?.url });
+        return;
+      }
+    }
+
+    // 2. 当前源的其他线路
+    if (epNumber && activeHit.routes && activeHit.routes.length > 1) {
+      for (let i = 1; i < activeHit.routes.length; i += 1) {
+        const routeEps = activeHit.routes[i]?.episodes || [];
+        const idx = findEpisodeIndexInRoute(routeEps, epNumber, targetAir);
+        if (idx >= 0) {
+          triggerPlay(activeHit.hit, { index: idx, episodeUrl: routeEps[idx]?.url });
+          return;
+        }
+      }
+    }
+
+    // 3. 其他 >= 50 分未失效片源自动跨源回退
+    if (epNumber) {
+      for (const candidate of scoredHits) {
+        if (candidate.key === activeHit.key) continue;
+        if (candidate.assessment.score < 50) continue;
+        if (candidate.probe && !candidate.probe.ok) continue;
+        const routes = candidate.routes && candidate.routes.length > 0
+          ? candidate.routes
+          : candidate.episodes
+            ? [{ episodes: candidate.episodes }]
+            : [];
+        for (const r of routes) {
+          const idx = findEpisodeIndexInRoute(r.episodes, epNumber, targetAir);
+          if (idx >= 0) {
+            setSelectedSourceKey(candidate.key);
+            triggerPlay(candidate.hit, { index: idx, episodeUrl: r.episodes[idx]?.url });
+            return;
+          }
+        }
+      }
+    }
+
+    // 兜底直接按序号播放当前源
+    const fallbackEp = primaryEps[epIdx];
+    triggerPlay(activeHit.hit, { index: epIdx, episodeUrl: fallbackEp?.url });
+  };
+
+  const scrollEpisodeRail = (dir: -1 | 1) => {
+    const el = episodeRailRef.current;
+    if (!el) return;
+    el.scrollBy({ left: dir * Math.max(320, el.clientWidth * 0.78), behavior: 'smooth' });
   };
 
   const renderSourcePill = (compact = true) => {
@@ -895,7 +1168,7 @@ export function MovieDetailModal({
             compact ? 'px-2.5 py-1 text-[11px]' : 'px-3.5 py-2 text-xs'
           }`}
         >
-          <svg className="h-3.5 w-3.5 shrink-0 text-[#dba64a]" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true">
+          <svg className="h-3.5 w-3.5 shrink-0 text-[#E8A856]" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" d="M4 7h16M4 12h16M4 17h10" />
           </svg>
           <span className="max-w-[104px] truncate font-medium">
@@ -948,7 +1221,7 @@ export function MovieDetailModal({
                       setSourcePickerOpen(false);
                     }}
                     className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition ${
-                      isSelected ? 'bg-[#dba64a]/16 text-[#f3efe6]' : 'hover:bg-white/[0.08] text-white/80'
+                      isSelected ? 'bg-[#E8A856]/16 text-[#f3efe6]' : 'text-white/80 hover:bg-white/[0.08]'
                     } ${probeFailed ? 'opacity-50' : ''}`}
                   >
                     <span className="min-w-0 flex-1">
@@ -971,7 +1244,7 @@ export function MovieDetailModal({
                       </span>
                     </span>
                     {isSelected && (
-                      <svg className="h-3.5 w-3.5 shrink-0 text-[#dba64a]" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24" aria-hidden="true">
+                      <svg className="h-3.5 w-3.5 shrink-0 text-[#E8A856]" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24" aria-hidden="true">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                       </svg>
                     )}
@@ -994,29 +1267,64 @@ export function MovieDetailModal({
     );
   };
 
+  const showHeroVideo = Boolean(heroTrailerUrl && !trailerDisabled);
+  const posterFaded = showHeroVideo && trailerPlaying && !trailerEnded;
+  const activeLightbox = lightboxIndex !== null ? stills[lightboxIndex] ?? null : null;
+
   return (
     <div
       className={
         isPage
-          ? 'min-h-screen w-full bg-[#0b0c10] pb-16'
+          ? 'min-h-screen w-full pb-16'
           : 'fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-md lg:flex lg:items-center lg:justify-center lg:p-6'
       }
+      style={isPage ? { backgroundColor: heroPaint.color } : undefined}
       onClick={isPage ? undefined : onClose}
     >
       <div
         className={
           isPage
-            ? 'mx-auto min-h-screen w-full max-w-6xl overflow-hidden bg-[#0b0c10]'
-            : 'mx-auto min-h-screen w-full max-w-5xl overflow-hidden bg-[#0b0c10] pb-12 lg:min-h-0 lg:max-h-[90vh] lg:overflow-y-auto lg:rounded-3xl lg:border lg:border-white/12 lg:pb-8'
+            ? 'mx-auto min-h-screen w-full max-w-6xl overflow-hidden'
+            : 'mx-auto min-h-screen w-full max-w-5xl overflow-hidden pb-12 lg:min-h-0 lg:max-h-[90vh] lg:overflow-y-auto lg:rounded-3xl lg:border lg:border-white/12 lg:pb-8'
         }
+        style={{ backgroundColor: heroPaint.color }}
         onClick={isPage ? undefined : (e) => e.stopPropagation()}
       >
-        {/* 顶部 16:9 沉浸式头图与艺术字 Logo */}
+        {/* 顶部 16:9 沉浸式头图 + Hero 静音自动播放预告片 + 自适应主色渐变 */}
         <div
+          ref={heroBoxRef}
           className={`relative flex w-full items-end overflow-hidden bg-[#101217] p-5 lg:p-8 ${
-            isPage ? 'aspect-[16/9] max-h-[460px]' : 'aspect-[16/9] max-h-[380px]'
+            isPage ? 'aspect-[16/9] max-h-[480px]' : 'aspect-[16/9] max-h-[400px]'
           }`}
         >
+          {/* 后台自动静音播放的 Hero 预告片 */}
+          {showHeroVideo && (
+            <video
+              ref={heroVideoRef}
+              src={heroTrailerUrl}
+              autoPlay
+              muted={trailerMuted}
+              playsInline
+              preload="auto"
+              onPlaying={() => {
+                setTrailerPlaying(true);
+                setTrailerPaused(false);
+                setTrailerEnded(false);
+              }}
+              onEnded={() => {
+                setTrailerEnded(true);
+                setTrailerPlaying(false);
+                setTrailerPaused(true);
+              }}
+              onError={() => {
+                setTrailerDisabled(true);
+                setTrailerPlaying(false);
+              }}
+              className="pointer-events-none absolute inset-0 h-full w-full scale-[1.08] object-cover object-center"
+            />
+          )}
+
+          {/* 静态 Hero 海报（预告片出画后 280ms 平滑淡出） */}
           {bannerUrl ? (
             <CinemaImg
               src={bannerUrl}
@@ -1024,14 +1332,17 @@ export function MovieDetailModal({
               loading="eager"
               decoding="async"
               onAllFailed={() => setBackdropFailed(true)}
-              className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-82"
+              className={`pointer-events-none absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-300 ease-out ${
+                posterFaded ? 'opacity-0' : 'opacity-85'
+              }`}
             />
           ) : null}
+
+          {/* 自适应海报主色四段渐变遮罩 */}
           <div
             className="pointer-events-none absolute inset-0"
             style={{
-              background:
-                'linear-gradient(to top, #0b0c10 6%, rgba(11,12,16,0.52) 48%, rgba(11,12,16,0.16) 100%)',
+              background: `linear-gradient(to bottom, rgba(0,0,0,0.34) 0%, rgba(0,0,0,0) 28%, rgba(${heroPaint.rgb}, 0.56) 66%, ${heroPaint.color} 100%)`,
             }}
           />
 
@@ -1048,7 +1359,52 @@ export function MovieDetailModal({
             <span>返回</span>
           </button>
 
+          {/* 右上角控制组：预告片静音/暂停 + 分享/独立页/关闭 */}
           <div className="absolute right-4 top-4 z-10 flex items-center gap-2">
+            {showHeroVideo && (trailerPlaying || trailerEnded || trailerPaused) && (
+              <>
+                <button
+                  type="button"
+                  onClick={toggleTrailerMute}
+                  aria-label={trailerMuted ? '取消静音' : '静音'}
+                  title={trailerMuted ? '取消静音' : '静音'}
+                  className="glass inline-flex h-9 w-9 items-center justify-center rounded-full text-white/90 backdrop-blur-md transition hover:bg-white/20"
+                >
+                  {trailerMuted ? (
+                    <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM22 9l-6 6M16 9l6 6" />
+                    </svg>
+                  ) : (
+                    <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 010 7M18.8 5.2a9 9 0 010 13.6" />
+                    </svg>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={toggleTrailerPlayPause}
+                  aria-label={trailerEnded ? '重播预告片' : trailerPaused ? '继续播放预告片' : '暂停预告片'}
+                  title={trailerEnded ? '重播预告片' : trailerPaused ? '继续播放' : '暂停'}
+                  className="glass inline-flex h-9 w-9 items-center justify-center rounded-full text-white/90 backdrop-blur-md transition hover:bg-white/20"
+                >
+                  {trailerEnded ? (
+                    <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h5M5.6 15a7 7 0 101.4-7.8L4 9" />
+                    </svg>
+                  ) : trailerPaused ? (
+                    <svg className="h-4 w-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M8 5v14l11-7z" />
+                    </svg>
+                  ) : (
+                    <svg className="h-4 w-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                      <rect x="6" y="5" width="4" height="14" rx="1" />
+                      <rect x="14" y="5" width="4" height="14" rx="1" />
+                    </svg>
+                  )}
+                </button>
+              </>
+            )}
+
             {isPage ? (
               <button
                 type="button"
@@ -1106,10 +1462,10 @@ export function MovieDetailModal({
           <div className="min-w-0 space-y-6">
             {/* 主操作栏 */}
             <div className="flex flex-wrap items-center gap-2.5">
-              {activeHit ? (
+              {activeHit && activeHit.assessment.score >= 50 ? (
                 <button
                   type="button"
-                  onClick={() => onPlay(activeHit.hit)}
+                  onClick={() => triggerPlay(activeHit.hit)}
                   className="inline-flex items-center gap-2 rounded-full bg-[#f3efe6] px-6 py-2.5 text-xs font-semibold text-[#08090b] transition hover:bg-white active:scale-95 lg:text-sm"
                 >
                   <svg className="h-3.5 w-3.5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
@@ -1117,27 +1473,21 @@ export function MovieDetailModal({
                   </svg>
                   <span>立即播放</span>
                 </button>
+              ) : activeHit ? (
+                <button
+                  type="button"
+                  onClick={() => setSourcePickerOpen(true)}
+                  className="inline-flex items-center gap-2 rounded-full border border-[#E8A856]/45 bg-[#E8A856]/15 px-5 py-2.5 text-xs font-medium text-[#F5C47A] transition hover:bg-[#E8A856]/25 lg:text-sm"
+                >
+                  <span>核对片源（{scoredHits.length} 个候选）</span>
+                </button>
               ) : (
                 <button
                   type="button"
                   disabled
                   className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-6 py-2.5 text-xs font-medium text-white/45 lg:text-sm"
                 >
-                  <span>{isSearching ? '正在搜索可用片源…' : '暂无可用片源'}</span>
-                </button>
-              )}
-
-              {hasTrailer && (
-                <button
-                  type="button"
-                  onClick={() => void toggleTrailer()}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/18 bg-white/[0.08] px-4 py-2.5 text-xs font-medium text-[#f3efe6] transition hover:bg-white/15 active:scale-95 lg:text-sm"
-                >
-                  <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true">
-                    <rect x="2" y="5" width="20" height="14" rx="2.5" />
-                    <path fill="currentColor" stroke="none" d="M10 9l5 3-5 3V9z" />
-                  </svg>
-                  <span>{trailerOpen ? '收起预告片' : '预告片'}</span>
+                  <span>{isSearching ? '正在匹配可用片源…' : '暂无可用片源'}</span>
                 </button>
               )}
 
@@ -1158,36 +1508,6 @@ export function MovieDetailModal({
               tmdbVotes={voteCount}
             />
 
-            {/* 预告片内嵌播放器 */}
-            {trailerOpen && (
-              <div className="overflow-hidden rounded-2xl border border-white/12 bg-black">
-                {trailerLoading ? (
-                  <div className="flex aspect-video w-full items-center justify-center font-mono text-xs text-white/50">
-                    正在解析预告片直链…
-                  </div>
-                ) : trailerUrl ? (
-                  <div>
-                    <video
-                      src={trailerUrl}
-                      controls
-                      autoPlay
-                      playsInline
-                      className="aspect-video w-full bg-black"
-                    />
-                    {trailerTitle && (
-                      <div className="border-t border-white/10 px-3.5 py-2 text-[11px] text-white/60">
-                        {trailerTitle}
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <div className="flex aspect-video w-full items-center justify-center px-4 text-center text-xs text-white/55">
-                    {trailerError || '暂无预告片'}
-                  </div>
-                )}
-              </div>
-            )}
-
             {/* 剧情简介 */}
             <section>
               <h3 className="mb-2 text-xs font-semibold tracking-wide text-white/55">剧情简介</h3>
@@ -1202,14 +1522,14 @@ export function MovieDetailModal({
                 <button
                   type="button"
                   onClick={() => setOverviewExpanded((v) => !v)}
-                  className="mt-1.5 text-xs font-medium text-[#dba64a] transition hover:opacity-85"
+                  className="mt-1.5 text-xs font-medium text-[#E8A856] transition hover:opacity-85"
                 >
                   {overviewExpanded ? '收起' : '展开全文'}
                 </button>
               )}
             </section>
 
-            {/* 分季与选集（缩略图 + 简介 + 源小胶囊 + 正序/倒序） */}
+            {/* 分季与选集（默认 16:9 横滑预览卡，支持切换紧凑网格 + 正序/倒序 + 独立先导/花絮栏） */}
             {(seasons.length > 0 || quickEpisodes.length > 0) && (
               <section>
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -1221,8 +1541,17 @@ export function MovieDetailModal({
                       </span>
                     ) : null}
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5">
                     {renderSourcePill(true)}
+                    {orderedSeasonEpisodes.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setEpisodeViewMode((m) => (m === 'cards' ? 'grid' : 'cards'))}
+                        className="inline-flex items-center gap-1 rounded-full border border-white/14 bg-white/[0.05] px-2.5 py-1 text-[11px] text-white/75 transition hover:border-white/28 hover:bg-white/[0.1] hover:text-white"
+                      >
+                        <span>{episodeViewMode === 'cards' ? '全部' : '预览'}</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => setEpisodeSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'))}
@@ -1238,6 +1567,30 @@ export function MovieDetailModal({
                       </svg>
                       <span>{episodeSortOrder === 'asc' ? '正序' : '倒序'}</span>
                     </button>
+                    {orderedSeasonEpisodes.length > 0 && episodeViewMode === 'cards' && (
+                      <div className="hidden items-center gap-1 lg:flex">
+                        <button
+                          type="button"
+                          aria-label="向左滚动选集"
+                          onClick={() => scrollEpisodeRail(-1)}
+                          className="glass flex h-6 w-6 items-center justify-center rounded-full text-white/70 hover:bg-white/15 hover:text-white"
+                        >
+                          <svg className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M15 18l-6-6 6-6" />
+                          </svg>
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="向右滚动选集"
+                          onClick={() => scrollEpisodeRail(1)}
+                          className="glass flex h-6 w-6 items-center justify-center rounded-full text-white/70 hover:bg-white/15 hover:text-white"
+                        >
+                          <svg className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M9 18l6-6-6-6" />
+                          </svg>
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -1252,7 +1605,7 @@ export function MovieDetailModal({
                           onClick={() => handleSwitchSeason(idx)}
                           className={`shrink-0 rounded-full border px-3 py-1 text-xs transition ${
                             active
-                              ? 'border-[#dba64a]/60 bg-[#dba64a]/15 font-medium text-[#f3efe6]'
+                              ? 'border-[#E8A856]/60 bg-[#E8A856]/15 font-medium text-[#f3efe6]'
                               : 'border-white/12 bg-white/[0.04] text-white/65 hover:bg-white/10'
                           }`}
                         >
@@ -1264,14 +1617,21 @@ export function MovieDetailModal({
                 )}
 
                 {seasonLoading ? (
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <div className="no-scrollbar flex gap-3 overflow-x-auto pb-1">
                     {Array.from({ length: 4 }).map((_, i) => (
-                      <div key={i} className="h-[84px] animate-pulse rounded-xl border border-white/8 bg-white/[0.03]" />
+                      <div key={i} className="w-[224px] flex-shrink-0 space-y-2 sm:w-[248px]">
+                        <div className="aspect-[16/9] animate-pulse rounded-xl bg-white/[0.06]" />
+                        <div className="h-3 w-2/3 animate-pulse rounded bg-white/[0.05]" />
+                        <div className="h-3 w-full animate-pulse rounded bg-white/[0.04]" />
+                      </div>
                     ))}
                   </div>
                 ) : orderedSeasonEpisodes.length > 0 ? (
-                  <div className="no-scrollbar max-h-[460px] overflow-y-auto pr-0.5">
-                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  episodeViewMode === 'cards' ? (
+                    <div
+                      ref={episodeRailRef}
+                      className="no-scrollbar flex gap-3 overflow-x-auto pb-1.5"
+                    >
                       {orderedSeasonEpisodes.map((ep) => {
                         const unaired = isAirDateUnaired(ep.airDate);
                         const disabled = unaired || !activeHit;
@@ -1281,15 +1641,15 @@ export function MovieDetailModal({
                             type="button"
                             disabled={disabled}
                             onClick={() => handleQuickEpisodeClick(ep.number - 1, ep.number, ep.airDate)}
-                            className={`group flex items-start gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-2 text-left transition ${
+                            className={`group w-[224px] flex-shrink-0 text-left transition sm:w-[248px] ${
                               unaired
-                                ? 'cursor-not-allowed opacity-45'
+                                ? 'cursor-not-allowed opacity-55'
                                 : activeHit
-                                  ? 'hover:border-[#dba64a]/50 hover:bg-white/[0.07]'
+                                  ? 'hover:-translate-y-0.5'
                                   : 'opacity-70'
                             }`}
                           >
-                            <div className="relative aspect-[16/9] w-[112px] shrink-0 overflow-hidden rounded-lg bg-white/[0.06]">
+                            <div className="relative aspect-[16/9] w-full overflow-hidden rounded-xl border border-white/10 bg-white/[0.06] group-hover:border-[#E8A856]/45">
                               {ep.stillProxy || ep.stillDirect ? (
                                 <ProxyImg
                                   proxyUrl={ep.stillProxy}
@@ -1297,42 +1657,70 @@ export function MovieDetailModal({
                                   alt={ep.name || `第 ${ep.number} 集`}
                                   className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                                 />
+                              ) : bannerUrl ? (
+                                <CinemaImg
+                                  src={bannerUrl}
+                                  alt={`第 ${ep.number} 集`}
+                                  loading="lazy"
+                                  decoding="async"
+                                  className="h-full w-full object-cover opacity-65"
+                                />
                               ) : (
                                 <div className="flex h-full w-full items-center justify-center font-mono text-xs text-white/35">
                                   E{ep.number}
                                 </div>
                               )}
-                              <span className="absolute bottom-1 left-1 rounded bg-black/72 px-1.5 py-0.5 font-mono text-[10px] leading-none text-white/90">
-                                {ep.number}
+                              <span className="absolute bottom-1.5 left-1.5 rounded-md bg-black/75 px-1.5 py-0.5 font-mono text-[10px] font-medium leading-none text-white/95">
+                                第 {ep.number} 集
                               </span>
-                              {unaired && (
-                                <span className="absolute right-1 top-1 rounded bg-black/78 px-1.5 py-0.5 text-[9px] leading-none text-[#ffd27a]">
-                                  待播
+                              {unaired ? (
+                                <span className="absolute bottom-1.5 right-1.5 rounded-md bg-black/80 px-1.5 py-0.5 text-[10px] font-medium leading-none text-[#FFB74D]">
+                                  未开播
                                 </span>
-                              )}
+                              ) : ep.runtime > 0 ? (
+                                <span className="absolute bottom-1.5 right-1.5 rounded-md bg-black/75 px-1.5 py-0.5 font-mono text-[10px] leading-none text-white/85">
+                                  {ep.runtime}m
+                                </span>
+                              ) : null}
                             </div>
-                            <div className="min-w-0 flex-1 py-0.5">
-                              <div className="truncate text-xs font-medium text-[#f3efe6]">
-                                {ep.name || `第 ${ep.number} 集`}
-                              </div>
-                              {(ep.runtime > 0 || ep.airDate) && (
-                                <div className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-white/40">
-                                  {ep.runtime > 0 && <span>{ep.runtime} 分钟</span>}
-                                  {ep.runtime > 0 && ep.airDate && <span>·</span>}
-                                  {ep.airDate && <span>{ep.airDate}</span>}
-                                </div>
-                              )}
-                              {ep.overview && (
-                                <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-white/55">
-                                  {ep.overview}
-                                </p>
-                              )}
+                            <div className="mt-2 truncate text-xs font-medium text-[#f3efe6]">
+                              {ep.name ? `第 ${ep.number} 集 · ${ep.name}` : `第 ${ep.number} 集`}
                             </div>
+                            <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-white/55">
+                              {ep.overview
+                                ? ep.overview
+                                : unaired && ep.airDate
+                                  ? `预计 ${ep.airDate} 播出`
+                                  : ep.airDate || '点击播放本集'}
+                            </p>
                           </button>
                         );
                       })}
                     </div>
-                  </div>
+                  ) : (
+                    <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-8">
+                      {orderedSeasonEpisodes.map((ep) => {
+                        const unaired = isAirDateUnaired(ep.airDate);
+                        const disabled = unaired || !activeHit;
+                        return (
+                          <button
+                            key={`grid-${activeSeason?.seasonNumber || 1}-${ep.number}`}
+                            type="button"
+                            disabled={disabled}
+                            title={ep.name || `第 ${ep.number} 集`}
+                            onClick={() => handleQuickEpisodeClick(ep.number - 1, ep.number, ep.airDate)}
+                            className={`truncate rounded-lg border px-2 py-2 text-center font-mono text-xs transition ${
+                              unaired
+                                ? 'cursor-not-allowed border-white/8 bg-white/[0.02] text-white/30'
+                                : 'border-white/10 bg-white/[0.05] text-white/85 hover:border-[#E8A856]/60 hover:bg-[#E8A856]/15 hover:text-[#f3efe6]'
+                            }`}
+                          >
+                            {ep.number}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )
                 ) : quickEpisodes.length > 0 ? (
                   <div className="grid grid-cols-5 gap-1.5 sm:grid-cols-8 lg:grid-cols-10">
                     {quickEpisodes.map((ep, idx) => (
@@ -1341,7 +1729,7 @@ export function MovieDetailModal({
                         type="button"
                         title={ep.name}
                         onClick={() => handleQuickEpisodeClick(ep.originalIndex, idx + 1)}
-                        className="truncate rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1.5 text-center font-mono text-[11px] text-white/80 transition hover:border-[#dba64a]/60 hover:bg-[#dba64a]/15 hover:text-[#f3efe6]"
+                        className="truncate rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1.5 text-center font-mono text-[11px] text-white/80 transition hover:border-[#E8A856]/60 hover:bg-[#E8A856]/15 hover:text-[#f3efe6]"
                       >
                         {ep.name.replace(/^第\s*0*(\d+)\s*[集话期].*$/, '$1') || idx + 1}
                       </button>
@@ -1361,10 +1749,34 @@ export function MovieDetailModal({
                     </div>
                   )
                 )}
+
+                {/* 独立「先导 / 花絮」栏 */}
+                {specialEpisodes.length > 0 && activeHit && (
+                  <div className="mt-4">
+                    <div className="mb-2 text-[11px] font-medium text-white/50">先导 / 花絮</div>
+                    <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+                      {specialEpisodes.map((sp) => (
+                        <button
+                          key={`sp-${sp.originalIndex}-${sp.name}`}
+                          type="button"
+                          onClick={() =>
+                            triggerPlay(activeHit.hit, {
+                              index: sp.originalIndex,
+                              episodeUrl: sp.url,
+                            })
+                          }
+                          className="shrink-0 rounded-full border border-white/12 bg-white/[0.04] px-3 py-1 text-[11px] text-white/80 transition hover:border-[#E8A856]/50 hover:bg-[#E8A856]/15 hover:text-[#f3efe6]"
+                        >
+                          {sp.name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </section>
             )}
 
-            {/* 剧照图集（点击放大灯箱） */}
+            {/* 剧照图集（16:9 横滑 + 高清灯箱） */}
             {stills.length > 0 && (
               <section>
                 <div className="mb-2.5 flex items-center justify-between">
@@ -1376,14 +1788,14 @@ export function MovieDetailModal({
                     <button
                       key={`${s.directUrl}-${idx}`}
                       type="button"
-                      onClick={() => setLightboxStill(s)}
-                      className="aspect-[16/9] w-[210px] flex-shrink-0 overflow-hidden rounded-xl border border-white/10 bg-white/[0.04] transition hover:border-white/30"
+                      onClick={() => setLightboxIndex(idx)}
+                      className="group aspect-[16/9] w-[220px] flex-shrink-0 overflow-hidden rounded-xl border border-white/10 bg-white/[0.04] transition hover:border-white/30 sm:w-[250px]"
                     >
                       <ProxyImg
                         proxyUrl={s.proxyUrl}
                         directUrl={s.directUrl}
                         alt={`${movie.t} 剧照 ${idx + 1}`}
-                        className="h-full w-full object-cover"
+                        className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                       />
                     </button>
                   ))}
@@ -1433,7 +1845,7 @@ export function MovieDetailModal({
             )}
           </div>
 
-          {/* 右栏：纯净作品信息卡（已移除片源列表） */}
+          {/* 右栏：纯净作品信息卡 */}
           <aside className="space-y-6">
             <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
               <h3 className="mb-3 text-xs font-semibold tracking-wide text-white/60">作品信息</h3>
@@ -1504,32 +1916,72 @@ export function MovieDetailModal({
         </div>
       </div>
 
-      {/* 剧照放大灯箱 */}
-      {lightboxStill && (
+      {/* 高清剧照全屏灯箱（支持左右切换与键盘 Esc/方向键） */}
+      {activeLightbox && lightboxIndex !== null && (
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/92 p-4"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/94 p-4 backdrop-blur-md"
           onClick={(e) => {
             e.stopPropagation();
-            setLightboxStill(null);
+            setLightboxIndex(null);
           }}
         >
           <button
             type="button"
             aria-label="关闭剧照"
-            className="glass absolute right-5 top-5 flex h-9 w-9 items-center justify-center rounded-full text-white/90 hover:bg-white/20"
-            onClick={() => setLightboxStill(null)}
+            className="glass absolute right-5 top-5 z-10 flex h-10 w-10 items-center justify-center rounded-full text-white/90 hover:bg-white/20"
+            onClick={() => setLightboxIndex(null)}
           >
             <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 6l12 12M18 6L6 18" />
             </svg>
           </button>
-          <div className="max-h-[88vh] max-w-[92vw] overflow-hidden rounded-2xl border border-white/10 bg-black">
-            <ProxyImg
-              proxyUrl={lightboxStill.proxyUrl}
-              directUrl={lightboxStill.directUrl}
-              alt={`${movie.t} 剧照`}
-              className="max-h-[88vh] max-w-[92vw] object-contain"
-            />
+
+          {stills.length > 1 && (
+            <>
+              <button
+                type="button"
+                aria-label="上一张剧照"
+                className="glass absolute left-4 top-1/2 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-white/90 hover:bg-white/20"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setLightboxIndex((lightboxIndex - 1 + stills.length) % stills.length);
+                }}
+              >
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M15 18l-6-6 6-6" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                aria-label="下一张剧照"
+                className="glass absolute right-4 top-1/2 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-white/90 hover:bg-white/20"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setLightboxIndex((lightboxIndex + 1) % stills.length);
+                }}
+              >
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 18l6-6-6-6" />
+                </svg>
+              </button>
+            </>
+          )}
+
+          <div
+            className="flex flex-col items-center gap-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="max-h-[84vh] max-w-[90vw] overflow-hidden rounded-2xl border border-white/10 bg-black">
+              <ProxyImg
+                proxyUrl={upgradeStillToHighRes(activeLightbox.proxyUrl)}
+                directUrl={upgradeStillToHighRes(activeLightbox.directUrl)}
+                alt={`${movie.t} 剧照 ${lightboxIndex + 1}`}
+                className="max-h-[84vh] max-w-[90vw] object-contain"
+              />
+            </div>
+            <span className="rounded-full bg-white/10 px-3 py-1 font-mono text-xs text-white/75">
+              {lightboxIndex + 1} / {stills.length}
+            </span>
           </div>
         </div>
       )}
