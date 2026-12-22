@@ -3,8 +3,9 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SiliconProbeResult } from '@/app/api/silicon/probe/route';
+import type { SiliconEpisodeMeta, SiliconSeasonPayload } from '@/app/api/silicon/season/route';
 import type { SiliconSourceHit } from '@/app/api/silicon/search/route';
-import { findEpisodeIndexInRoute, isSpecialEpisodeName } from '@/lib/episode-matcher';
+import { findEpisodeIndexInRoute, isAirDateUnaired, isSpecialEpisodeName } from '@/lib/episode-matcher';
 import {
   inferSiliconMediaType,
   type SiliconCastMember,
@@ -59,6 +60,7 @@ interface ScoredHit {
 
 const MATCH_CACHE_TTL_MS = 10 * 60 * 1000;
 const matchCache = new Map<string, { ts: number; rawHits: SiliconSourceHit[] }>();
+const SEASON_CN_NUMS = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'];
 
 function getCachedRawHits(term: string): SiliconSourceHit[] | null {
   const key = term.trim().toLowerCase();
@@ -257,9 +259,9 @@ function collectAliasSearchTerms(details: SiliconMovieDetails | null, primaryTit
 
 /**
  * 映匣风格影片详情弹窗（适配桌面端双栏 + 移动端单栏）：
- * - 已完全移除 AI 决策卡，保持纯粹的影视元数据与播放体验
- * - 保留 P0/P1/P2 多阶段片源匹配、0~100 打分与 Top 6 实时探活优选
- * - 桌面双栏：左栏主操作、评分、可展开简介、分季概览、剧照灯箱、演员/主创；右栏作品信息/出品方 + 精简片源列表
+ * - 已移除右栏片源列表，切换源收进选集旁小胶囊弹窗（电影收进主操作栏）
+ * - 自动拉取分季选集缩略图（still）与简介（overview），支持正序/倒序与待播禁点
+ * - 保留 P0/P1/P2 多阶段片源匹配、切季重评补搜、0~100 打分与 Top 6 实时探活优选
  */
 export function MovieDetailModal({
   movie,
@@ -284,6 +286,13 @@ export function MovieDetailModal({
   const [lightboxStill, setLightboxStill] = useState<{ proxyUrl: string; directUrl: string } | null>(null);
   const [showLowMatchSources, setShowLowMatchSources] = useState(false);
   const [selectedSeasonIdx, setSelectedSeasonIdx] = useState(0);
+  const [selectedSourceKey, setSelectedSourceKey] = useState<string | null>(null);
+  const [sourcePickerOpen, setSourcePickerOpen] = useState(false);
+  const [episodeSortOrder, setEpisodeSortOrder] = useState<'asc' | 'desc'>('asc');
+  const [seasonEpisodes, setSeasonEpisodes] = useState<SiliconEpisodeMeta[]>([]);
+  const [seasonLoading, setSeasonLoading] = useState(false);
+  const seasonCacheRef = useRef<Map<string, SiliconEpisodeMeta[]>>(new Map());
+  const sourcePickerRef = useRef<HTMLDivElement | null>(null);
 
   const [siliconHits, setSiliconHits] = useState<SiliconSourceHit[]>([]);
   const [matchingPhase, setMatchingPhase] = useState<'idle' | 'p1' | 'p2' | 'done'>('idle');
@@ -307,6 +316,11 @@ export function MovieDetailModal({
     setLightboxStill(null);
     setShowLowMatchSources(false);
     setSelectedSeasonIdx(0);
+    setSelectedSourceKey(null);
+    setSourcePickerOpen(false);
+    setEpisodeSortOrder('asc');
+    setSeasonEpisodes([]);
+    setSeasonLoading(false);
     setSiliconHits([]);
     setProbeMap({});
     setMatchingPhase('p1');
@@ -453,7 +467,15 @@ export function MovieDetailModal({
     [details, movie.t, movieType, movie.y]
   );
 
-  // 合并 Silicon 深度源与现有搜索结果并统一打分排序
+  const activeSeasonForScoring = details?.seasons?.[selectedSeasonIdx] ?? details?.seasons?.[0] ?? null;
+  const activeSeasonNumber = activeSeasonForScoring?.seasonNumber ?? 1;
+  const activeSeasonAirYear = activeSeasonForScoring?.airDate ? Number(activeSeasonForScoring.airDate.slice(0, 4)) || 0 : 0;
+  const airedEpisodeCount = useMemo(() => {
+    if (seasonEpisodes.length === 0) return 0;
+    return seasonEpisodes.filter((ep) => !isAirDateUnaired(ep.airDate)).length;
+  }, [seasonEpisodes]);
+
+  // 合并 Silicon 深度源与现有搜索结果并统一打分排序（切季时自动按季号重评）
   const scoredHits = useMemo<ScoredHit[]>(() => {
     const merged = new Map<string, ScoredHit>();
 
@@ -474,23 +496,32 @@ export function MovieDetailModal({
     ) => {
       const probe = probeMap[key];
       const hasDirectRoute = candidateExtra.hasDirectRoute !== false;
-      const assessment = assessSourceMatch(matchTarget, {
-        sourceKey: hit.sourceKey,
-        sourceName: hit.sourceName,
-        vodId: hit.vodId,
-        title: hit.name,
-        subTitle: candidateExtra.subTitle,
-        typeName: hit.typeName,
-        year: hit.year,
-        remarks: hit.remarks,
-        actor: candidateExtra.actor,
-        director: candidateExtra.director,
-        durationMinutes: candidateExtra.durationMinutes,
-        episodeCount: candidateExtra.episodeCount,
-        hasDirectRoute,
-        emaLatencyMs: candidateExtra.emaLatencyMs,
-        failed: probe ? !probe.ok : false,
-      });
+      const assessment = assessSourceMatch(
+        matchTarget,
+        {
+          sourceKey: hit.sourceKey,
+          sourceName: hit.sourceName,
+          vodId: hit.vodId,
+          title: hit.name,
+          subTitle: candidateExtra.subTitle,
+          typeName: hit.typeName,
+          year: hit.year,
+          remarks: hit.remarks,
+          actor: candidateExtra.actor,
+          director: candidateExtra.director,
+          durationMinutes: candidateExtra.durationMinutes,
+          episodeCount: candidateExtra.episodeCount,
+          hasDirectRoute,
+          emaLatencyMs: candidateExtra.emaLatencyMs,
+          failed: probe ? !probe.ok : false,
+        },
+        activeSeasonNumber,
+        activeSeasonForScoring?.episodeCount ?? 0,
+        0,
+        activeSeasonAirYear,
+        activeSeasonForScoring?.name ?? '',
+        airedEpisodeCount
+      );
 
       if (assessment.tier === 'reject') return;
 
@@ -571,7 +602,17 @@ export function MovieDetailModal({
       if (aInTopTier !== bInTopTier) return aInTopTier ? -1 : 1;
       return b.sortScore - a.sortScore;
     });
-  }, [hits, matchTarget, probeMap, siliconHits]);
+  }, [
+    activeSeasonAirYear,
+    activeSeasonForScoring?.episodeCount,
+    activeSeasonForScoring?.name,
+    activeSeasonNumber,
+    airedEpisodeCount,
+    hits,
+    matchTarget,
+    probeMap,
+    siliconHits,
+  ]);
 
   // 对 Top 6 带直链的候选并行实时探活
   const probedKeysRef = useRef<Set<string>>(new Set());
@@ -650,6 +691,125 @@ export function MovieDetailModal({
   const displayedHits =
     highMatchHits.length > 0 && !showLowMatchSources ? highMatchHits : scoredHits;
   const bestHit = scoredHits.find((s) => s.probe?.ok) ?? scoredHits[0] ?? null;
+  const activeHit = (selectedSourceKey && scoredHits.find((s) => s.key === selectedSourceKey)) || bestHit;
+
+  // 拉取当前季的 TMDB 选集缩略图与简介
+  useEffect(() => {
+    if (!details || details.type !== 'tv' || !/^\d+$/.test(String(details.id))) {
+      setSeasonEpisodes([]);
+      return;
+    }
+    const seasonNum = activeSeason?.seasonNumber ?? 1;
+    const cacheKey = `${details.id}::${seasonNum}`;
+    const cached = seasonCacheRef.current.get(cacheKey);
+    if (cached) {
+      setSeasonEpisodes(cached);
+      setSeasonLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setSeasonLoading(true);
+    setSeasonEpisodes([]);
+    fetch(`/api/silicon/season?id=${encodeURIComponent(String(details.id))}&season=${seasonNum}`)
+      .then((res) => (res.ok ? (res.json() as Promise<SiliconSeasonPayload>) : null))
+      .then((payload) => {
+        if (cancelled) return;
+        const eps = Array.isArray(payload?.episodes) ? payload.episodes : [];
+        seasonCacheRef.current.set(cacheKey, eps);
+        setSeasonEpisodes(eps);
+      })
+      .catch(() => {
+        if (!cancelled) setSeasonEpisodes([]);
+      })
+      .finally(() => {
+        if (!cancelled) setSeasonLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeSeason?.seasonNumber, details]);
+
+  // 切换片源小胶囊弹窗外部点击关闭
+  useEffect(() => {
+    if (!sourcePickerOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (sourcePickerRef.current && !sourcePickerRef.current.contains(e.target as Node)) {
+        setSourcePickerOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [sourcePickerOpen]);
+
+  // 切季时重评现有片源池；若最高分 < 65 则补搜目标季关键词
+  const handleSwitchSeason = (idx: number) => {
+    if (idx === selectedSeasonIdx) return;
+    setSelectedSeasonIdx(idx);
+    setSelectedSourceKey(null);
+    setSourcePickerOpen(false);
+
+    const nextSeason = seasons[idx];
+    if (!nextSeason) return;
+
+    const seasonNum = nextSeason.seasonNumber;
+    const seasonYear = nextSeason.airDate ? Number(nextSeason.airDate.slice(0, 4)) || 0 : 0;
+    const topInPool = siliconHits.reduce((max, h) => {
+      const a = assessSourceMatch(
+        matchTarget,
+        {
+          sourceKey: h.sourceKey,
+          sourceName: h.sourceName,
+          vodId: h.vodId,
+          title: h.title,
+          subTitle: h.subTitle,
+          typeName: h.typeName,
+          year: h.year,
+          remarks: h.remarks,
+          actor: h.actor,
+          director: h.director,
+          durationMinutes: h.durationMinutes,
+          episodeCount: h.episodeCount,
+          hasDirectRoute: h.hasDirectRoute,
+        },
+        seasonNum,
+        nextSeason.episodeCount,
+        0,
+        seasonYear,
+        nextSeason.name,
+        0
+      );
+      return Math.max(max, h.hasDirectRoute ? a.score : 0);
+    }, 0);
+
+    if (topInPool < 65) {
+      const seq = matchSeqRef.current;
+      const baseTitle = (details?.title || movie.t).trim();
+      const queries = new Set<string>();
+      if (seasonNum >= 2) {
+        queries.add(`${baseTitle} 第${seasonNum}季`);
+        if (SEASON_CN_NUMS[seasonNum]) queries.add(`${baseTitle} 第${SEASON_CN_NUMS[seasonNum]}季`);
+      }
+      if (seasonYear > 0) queries.add(`${baseTitle}${seasonYear}`);
+      if (queries.size === 0) queries.add(baseTitle);
+
+      void Promise.allSettled(Array.from(queries).map((q) => fetchSiliconRawHits(q))).then((results) => {
+        if (seq !== matchSeqRef.current) return;
+        const incoming: SiliconSourceHit[] = [];
+        for (const r of results) {
+          if (r.status === 'fulfilled' && r.value.length > 0) incoming.push(...r.value);
+        }
+        if (incoming.length === 0) return;
+        setSiliconHits((prev) => {
+          const byKey = new Map<string, SiliconSourceHit>();
+          for (const h of prev) byKey.set(`${h.sourceKey}::${h.vodId}`, h);
+          for (const h of incoming) byKey.set(`${h.sourceKey}::${h.vodId}`, h);
+          return Array.from(byKey.values());
+        });
+      });
+    }
+  };
 
   const toggleTrailer = async () => {
     if (trailerOpen) {
@@ -693,24 +853,145 @@ export function MovieDetailModal({
   };
 
   const quickEpisodes = useMemo(() => {
-    const eps = bestHit?.episodes || [];
+    const eps = activeHit?.episodes || [];
     if (eps.length <= 1) return [];
     const regular = eps
       .map((ep, idx) => ({ ...ep, originalIndex: idx }))
       .filter((ep) => !isSpecialEpisodeName(ep.name));
-    return regular.length > 0 ? regular.slice(0, 60) : eps.map((ep, idx) => ({ ...ep, originalIndex: idx })).slice(0, 60);
-  }, [bestHit?.episodes]);
+    const list =
+      regular.length > 0
+        ? regular.slice(0, 120)
+        : eps.map((ep, idx) => ({ ...ep, originalIndex: idx })).slice(0, 120);
+    return episodeSortOrder === 'desc' ? [...list].reverse() : list;
+  }, [activeHit?.episodes, episodeSortOrder]);
 
-  const handleQuickEpisodeClick = (epIdx: number, epNumber?: number) => {
-    if (!bestHit) return;
-    const routeEps = bestHit.episodes || [];
+  const orderedSeasonEpisodes = useMemo(() => {
+    if (seasonEpisodes.length === 0) return [];
+    return episodeSortOrder === 'desc' ? [...seasonEpisodes].reverse() : seasonEpisodes;
+  }, [episodeSortOrder, seasonEpisodes]);
+
+  const handleQuickEpisodeClick = (epIdx: number, epNumber?: number, airDate?: string) => {
+    if (isAirDateUnaired(airDate)) return;
+    if (!activeHit) return;
+    const routeEps = activeHit.episodes || [];
     const alignedIdx =
       epNumber && routeEps.length > 0
-        ? findEpisodeIndexInRoute(routeEps, epNumber, activeSeason?.airDate)
+        ? findEpisodeIndexInRoute(routeEps, epNumber, airDate || activeSeason?.airDate)
         : -1;
     const targetIdx = alignedIdx >= 0 ? alignedIdx : epIdx;
     const targetEp = routeEps[targetIdx];
-    onPlay(bestHit.hit, { index: targetIdx, episodeUrl: targetEp?.url });
+    onPlay(activeHit.hit, { index: targetIdx, episodeUrl: targetEp?.url });
+  };
+
+  const renderSourcePill = (compact = true) => {
+    if (scoredHits.length === 0 && !isSearching) return null;
+    const activeRes = resolutionLabel(activeHit?.probe?.resolutionHeight);
+    return (
+      <div ref={sourcePickerRef} className="relative">
+        <button
+          type="button"
+          onClick={() => setSourcePickerOpen((v) => !v)}
+          className={`inline-flex items-center gap-1.5 rounded-full border border-white/14 bg-white/[0.06] text-white/85 transition hover:border-white/28 hover:bg-white/[0.11] ${
+            compact ? 'px-2.5 py-1 text-[11px]' : 'px-3.5 py-2 text-xs'
+          }`}
+        >
+          <svg className="h-3.5 w-3.5 shrink-0 text-[#dba64a]" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M4 7h16M4 12h16M4 17h10" />
+          </svg>
+          <span className="max-w-[104px] truncate font-medium">
+            {activeHit ? activeHit.hit.sourceName : '搜索中…'}
+          </span>
+          {activeRes && <span className="font-mono text-[10px] text-[#6fcf97]">{activeRes}</span>}
+          <span className="font-mono text-[10px] text-white/40">{scoredHits.length}</span>
+          <svg
+            className={`h-3 w-3 shrink-0 text-white/45 transition ${sourcePickerOpen ? 'rotate-180' : ''}`}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" d="M6 9l6 6 6-6" />
+          </svg>
+        </button>
+
+        {sourcePickerOpen && (
+          <div className="absolute right-0 top-full z-40 mt-2 w-[300px] max-w-[82vw] overflow-hidden rounded-2xl border border-white/14 bg-[#12141a]/96 p-2 shadow-2xl backdrop-blur-xl">
+            <div className="flex items-center justify-between px-2.5 pb-1.5 pt-1">
+              <span className="text-[11px] font-medium text-white/70">切换播放源</span>
+              <span className="font-mono text-[10px] text-white/40">
+                {isSearching
+                  ? matchingPhase === 'p2'
+                    ? '补搜中…'
+                    : '探活中…'
+                  : `${displayedHits.length} 条可用`}
+              </span>
+            </div>
+            <div className="max-h-[280px] space-y-1 overflow-y-auto pr-0.5">
+              {displayedHits.map((item) => {
+                const { hit, assessment, probe } = item;
+                const resTag = resolutionLabel(probe?.resolutionHeight);
+                const isSelected = activeHit?.key === item.key;
+                const probeFailed = probe && !probe.ok;
+                const tierClass =
+                  assessment.tier === 'high'
+                    ? 'border-[#6fcf97]/25 bg-[#6fcf97]/10 text-[#6fcf97]'
+                    : assessment.tier === 'medium'
+                      ? 'border-[#ffd27a]/25 bg-[#ffd27a]/10 text-[#ffd27a]'
+                      : 'border-white/15 bg-white/[0.05] text-white/55';
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => {
+                      setSelectedSourceKey(item.key);
+                      setSourcePickerOpen(false);
+                    }}
+                    className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition ${
+                      isSelected ? 'bg-[#dba64a]/16 text-[#f3efe6]' : 'hover:bg-white/[0.08] text-white/80'
+                    } ${probeFailed ? 'opacity-50' : ''}`}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5">
+                        <span className="truncate font-medium">{hit.sourceName}</span>
+                        <span className={`shrink-0 rounded border px-1 py-0.5 font-mono text-[9px] leading-none ${tierClass}`}>
+                          {assessment.score}
+                        </span>
+                      </span>
+                      <span className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] text-white/45">
+                        <span className="max-w-[140px] truncate">{hit.name}</span>
+                        {probe?.ok && (
+                          <span className="font-mono text-[#6fcf97]">
+                            · {resTag ? `${resTag} ` : ''}{probe.latencyMs}ms
+                          </span>
+                        )}
+                        {probeFailed && (
+                          <span className="font-mono text-[#fa5252]">· {probe.error || '不可用'}</span>
+                        )}
+                      </span>
+                    </span>
+                    {isSelected && (
+                      <svg className="h-3.5 w-3.5 shrink-0 text-[#dba64a]" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24" aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                      </svg>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+            {highMatchHits.length > 0 && lowMatchHits.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowLowMatchSources((v) => !v)}
+                className="mt-1.5 w-full rounded-xl border border-white/10 bg-white/[0.03] py-1.5 text-[11px] text-white/55 transition hover:bg-white/[0.07] hover:text-white/80"
+              >
+                {showLowMatchSources ? '收起低匹配候选' : `展开另外 ${lowMatchHits.length} 条低匹配候选`}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    );
   };
 
   return (
@@ -820,16 +1101,15 @@ export function MovieDetailModal({
           </div>
         </div>
 
-        {/* 桌面端双栏主体 / 移动端单栏 */}
-        <div className="grid grid-cols-1 gap-7 p-5 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-8 lg:p-8">
-          {/* 左栏：主操作、多站评分、简介、分季、剧照、演员、主创 */}
+        {/* 桌面端双栏主体（左栏主内容与选集，右栏纯净作品信息卡） / 移动端单栏 */}
+        <div className="grid grid-cols-1 gap-7 p-5 lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-8 lg:p-8">
           <div className="min-w-0 space-y-6">
             {/* 主操作栏 */}
             <div className="flex flex-wrap items-center gap-2.5">
-              {bestHit ? (
+              {activeHit ? (
                 <button
                   type="button"
-                  onClick={() => onPlay(bestHit.hit)}
+                  onClick={() => onPlay(activeHit.hit)}
                   className="inline-flex items-center gap-2 rounded-full bg-[#f3efe6] px-6 py-2.5 text-xs font-semibold text-[#08090b] transition hover:bg-white active:scale-95 lg:text-sm"
                 >
                   <svg className="h-3.5 w-3.5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
@@ -861,10 +1141,12 @@ export function MovieDetailModal({
                 </button>
               )}
 
-              {bestHit?.probe?.ok && (
+              {seasons.length === 0 && quickEpisodes.length === 0 && renderSourcePill(false)}
+
+              {activeHit?.probe?.ok && (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-[#6fcf97]/25 bg-[#6fcf97]/10 px-3 py-1.5 font-mono text-[11px] text-[#6fcf97]">
-                  <span>{resolutionLabel(bestHit.probe.resolutionHeight) || '直链可用'}</span>
-                  <span className="opacity-75">· {bestHit.probe.latencyMs}ms</span>
+                  <span>{resolutionLabel(activeHit.probe.resolutionHeight) || '直链可用'}</span>
+                  <span className="opacity-75">· {activeHit.probe.latencyMs}ms</span>
                 </span>
               )}
             </div>
@@ -927,60 +1209,157 @@ export function MovieDetailModal({
               )}
             </section>
 
-            {/* 分季概览（剧集 / 动画 / 综艺） */}
-            {seasons.length > 0 && (
+            {/* 分季与选集（缩略图 + 简介 + 源小胶囊 + 正序/倒序） */}
+            {(seasons.length > 0 || quickEpisodes.length > 0) && (
               <section>
-                <div className="mb-2.5 flex items-center justify-between">
-                  <h3 className="text-xs font-semibold tracking-wide text-white/55">季与集数</h3>
-                  {details?.totalEpisodeCount ? (
-                    <span className="font-mono text-[10px] text-white/40">
-                      共 {details.totalEpisodeCount} 集
-                    </span>
-                  ) : null}
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-xs font-semibold tracking-wide text-white/65">剧集选集</h3>
+                    {details?.totalEpisodeCount ? (
+                      <span className="font-mono text-[10px] text-white/40">
+                        共 {details.totalEpisodeCount} 集
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {renderSourcePill(true)}
+                    <button
+                      type="button"
+                      onClick={() => setEpisodeSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'))}
+                      className="inline-flex items-center gap-1 rounded-full border border-white/14 bg-white/[0.05] px-2.5 py-1 text-[11px] text-white/75 transition hover:border-white/28 hover:bg-white/[0.1] hover:text-white"
+                      title={episodeSortOrder === 'asc' ? '切换为倒序' : '切换为正序'}
+                    >
+                      <svg className="h-3 w-3 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.9" viewBox="0 0 24 24" aria-hidden="true">
+                        {episodeSortOrder === 'asc' ? (
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M12 5v14m0 0l-4-4m4 4l4-4" />
+                        ) : (
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M12 19V5m0 0l-4 4m4-4l4 4" />
+                        )}
+                      </svg>
+                      <span>{episodeSortOrder === 'asc' ? '正序' : '倒序'}</span>
+                    </button>
+                  </div>
                 </div>
-                <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
-                  {seasons.map((s, idx) => {
-                    const active = idx === selectedSeasonIdx;
-                    return (
-                      <button
-                        key={s.seasonNumber}
-                        type="button"
-                        onClick={() => setSelectedSeasonIdx(idx)}
-                        className={`shrink-0 rounded-full border px-3 py-1 text-xs transition ${
-                          active
-                            ? 'border-[#dba64a]/60 bg-[#dba64a]/15 font-medium text-[#f3efe6]'
-                            : 'border-white/12 bg-white/[0.04] text-white/65 hover:bg-white/10'
-                        }`}
-                      >
-                        {s.name || `第 ${s.seasonNumber} 季`}
-                      </button>
-                    );
-                  })}
-                </div>
-                {activeSeason && (
-                  <div className="mt-2.5 flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 font-mono text-[11px] text-white/65">
-                    <span>{activeSeason.name || `第 ${activeSeason.seasonNumber} 季`}</span>
-                    <span>· {activeSeason.episodeCount} 集</span>
-                    {activeSeason.airDate && <span>· 首播 {activeSeason.airDate}</span>}
+
+                {seasons.length > 0 && (
+                  <div className="no-scrollbar mb-3 flex gap-2 overflow-x-auto pb-1">
+                    {seasons.map((s, idx) => {
+                      const active = idx === selectedSeasonIdx;
+                      return (
+                        <button
+                          key={s.seasonNumber}
+                          type="button"
+                          onClick={() => handleSwitchSeason(idx)}
+                          className={`shrink-0 rounded-full border px-3 py-1 text-xs transition ${
+                            active
+                              ? 'border-[#dba64a]/60 bg-[#dba64a]/15 font-medium text-[#f3efe6]'
+                              : 'border-white/12 bg-white/[0.04] text-white/65 hover:bg-white/10'
+                          }`}
+                        >
+                          {s.name || `第 ${s.seasonNumber} 季`}
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
-                {quickEpisodes.length > 0 && (
-                  <div className="mt-3">
-                    <div className="mb-2 text-[11px] text-white/40">快速选集（自动对齐最优源）</div>
-                    <div className="grid grid-cols-5 gap-1.5 sm:grid-cols-8 lg:grid-cols-10">
-                      {quickEpisodes.map((ep, idx) => (
-                        <button
-                          key={`${ep.originalIndex}-${ep.name}`}
-                          type="button"
-                          title={ep.name}
-                          onClick={() => handleQuickEpisodeClick(ep.originalIndex, idx + 1)}
-                          className="truncate rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1.5 text-center font-mono text-[11px] text-white/80 transition hover:border-[#dba64a]/60 hover:bg-[#dba64a]/15 hover:text-[#f3efe6]"
-                        >
-                          {ep.name.replace(/^第\s*0*(\d+)\s*[集话期].*$/, '$1') || idx + 1}
-                        </button>
-                      ))}
+
+                {seasonLoading ? (
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    {Array.from({ length: 4 }).map((_, i) => (
+                      <div key={i} className="h-[84px] animate-pulse rounded-xl border border-white/8 bg-white/[0.03]" />
+                    ))}
+                  </div>
+                ) : orderedSeasonEpisodes.length > 0 ? (
+                  <div className="no-scrollbar max-h-[460px] overflow-y-auto pr-0.5">
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      {orderedSeasonEpisodes.map((ep) => {
+                        const unaired = isAirDateUnaired(ep.airDate);
+                        const disabled = unaired || !activeHit;
+                        return (
+                          <button
+                            key={`${activeSeason?.seasonNumber || 1}-${ep.number}`}
+                            type="button"
+                            disabled={disabled}
+                            onClick={() => handleQuickEpisodeClick(ep.number - 1, ep.number, ep.airDate)}
+                            className={`group flex items-start gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-2 text-left transition ${
+                              unaired
+                                ? 'cursor-not-allowed opacity-45'
+                                : activeHit
+                                  ? 'hover:border-[#dba64a]/50 hover:bg-white/[0.07]'
+                                  : 'opacity-70'
+                            }`}
+                          >
+                            <div className="relative aspect-[16/9] w-[112px] shrink-0 overflow-hidden rounded-lg bg-white/[0.06]">
+                              {ep.stillProxy || ep.stillDirect ? (
+                                <ProxyImg
+                                  proxyUrl={ep.stillProxy}
+                                  directUrl={ep.stillDirect}
+                                  alt={ep.name || `第 ${ep.number} 集`}
+                                  className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                                />
+                              ) : (
+                                <div className="flex h-full w-full items-center justify-center font-mono text-xs text-white/35">
+                                  E{ep.number}
+                                </div>
+                              )}
+                              <span className="absolute bottom-1 left-1 rounded bg-black/72 px-1.5 py-0.5 font-mono text-[10px] leading-none text-white/90">
+                                {ep.number}
+                              </span>
+                              {unaired && (
+                                <span className="absolute right-1 top-1 rounded bg-black/78 px-1.5 py-0.5 text-[9px] leading-none text-[#ffd27a]">
+                                  待播
+                                </span>
+                              )}
+                            </div>
+                            <div className="min-w-0 flex-1 py-0.5">
+                              <div className="truncate text-xs font-medium text-[#f3efe6]">
+                                {ep.name || `第 ${ep.number} 集`}
+                              </div>
+                              {(ep.runtime > 0 || ep.airDate) && (
+                                <div className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-white/40">
+                                  {ep.runtime > 0 && <span>{ep.runtime} 分钟</span>}
+                                  {ep.runtime > 0 && ep.airDate && <span>·</span>}
+                                  {ep.airDate && <span>{ep.airDate}</span>}
+                                </div>
+                              )}
+                              {ep.overview && (
+                                <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-white/55">
+                                  {ep.overview}
+                                </p>
+                              )}
+                            </div>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
+                ) : quickEpisodes.length > 0 ? (
+                  <div className="grid grid-cols-5 gap-1.5 sm:grid-cols-8 lg:grid-cols-10">
+                    {quickEpisodes.map((ep, idx) => (
+                      <button
+                        key={`${ep.originalIndex}-${ep.name}`}
+                        type="button"
+                        title={ep.name}
+                        onClick={() => handleQuickEpisodeClick(ep.originalIndex, idx + 1)}
+                        className="truncate rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1.5 text-center font-mono text-[11px] text-white/80 transition hover:border-[#dba64a]/60 hover:bg-[#dba64a]/15 hover:text-[#f3efe6]"
+                      >
+                        {ep.name.replace(/^第\s*0*(\d+)\s*[集话期].*$/, '$1') || idx + 1}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  activeSeason && (
+                    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 font-mono text-[11px] text-white/65">
+                      <span>{activeSeason.name || `第 ${activeSeason.seasonNumber} 季`}</span>
+                      <span>· {activeSeason.episodeCount} 集</span>
+                      {activeSeason.airDate && <span>· 首播 {activeSeason.airDate}</span>}
+                      {!isSearching && scoredHits.length === 0 && (
+                        <span className="text-white/40">
+                          · 暂无可用片源{isAdmin ? '（请在设置中检查点播源）' : ''}
+                        </span>
+                      )}
+                    </div>
+                  )
                 )}
               </section>
             )}
@@ -1054,9 +1433,8 @@ export function MovieDetailModal({
             )}
           </div>
 
-          {/* 右栏：作品信息卡 + 精简片源列表 */}
+          {/* 右栏：纯净作品信息卡（已移除片源列表） */}
           <aside className="space-y-6">
-            {/* 作品信息 */}
             <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
               <h3 className="mb-3 text-xs font-semibold tracking-wide text-white/60">作品信息</h3>
               <dl className="space-y-2.5 text-xs">
@@ -1122,96 +1500,6 @@ export function MovieDetailModal({
                 </div>
               )}
             </div>
-
-            {/* 可用片源面板 */}
-            <section>
-              <div className="mb-2.5 flex items-center justify-between gap-2">
-                <h3 className="text-xs font-semibold text-white/80">可用片源</h3>
-                <span className="font-mono text-[10px] text-white/45">
-                  {isSearching
-                    ? matchingPhase === 'p2'
-                      ? '前缀补搜中…'
-                      : '匹配与探活中…'
-                    : `${displayedHits.length} 条`}
-                </span>
-              </div>
-
-              {!isSearching && scoredHits.length === 0 && (
-                <p className="rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-4 text-xs leading-relaxed text-white/45">
-                  没有找到匹配的可用片源。{isAdmin ? '请在设置 → 管理员控制台中勾选点播源。' : '请联系管理员检查点播源配置。'}
-                </p>
-              )}
-
-              <div className="space-y-2">
-                {displayedHits.slice(0, 10).map((item) => {
-                  const { hit, assessment, probe } = item;
-                  const resTag = resolutionLabel(probe?.resolutionHeight);
-                  const tierClass =
-                    assessment.tier === 'high'
-                      ? 'text-[#6fcf97] border-[#6fcf97]/25 bg-[#6fcf97]/10'
-                      : assessment.tier === 'medium'
-                        ? 'text-[#ffd27a] border-[#ffd27a]/25 bg-[#ffd27a]/10'
-                        : 'text-white/55 border-white/15 bg-white/[0.05]';
-                  const probeFailed = probe && !probe.ok;
-
-                  return (
-                    <button
-                      key={item.key}
-                      type="button"
-                      className={`glass flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-xs transition hover:bg-white/12 ${
-                        probeFailed ? 'opacity-50' : ''
-                      }`}
-                      onClick={() => onPlay(hit)}
-                    >
-                      <span className="min-w-0 pr-2">
-                        <span className="flex items-center gap-1.5">
-                          <span className="truncate font-medium text-[#f3efe6]">{hit.sourceName}</span>
-                          <span className={`shrink-0 rounded border px-1 py-0.5 font-mono text-[9px] leading-none ${tierClass}`}>
-                            {assessment.score}
-                          </span>
-                        </span>
-                        <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-white/45">
-                          <span className="truncate max-w-[140px]">{hit.name}</span>
-                          {hit.remarks ? <span>· {hit.remarks}</span> : null}
-                          {probe?.ok && (
-                            <span className="font-mono text-[#6fcf97]">
-                              · {resTag ? `${resTag} ` : ''}{probe.latencyMs}ms
-                            </span>
-                          )}
-                          {probeFailed && (
-                            <span className="font-mono text-[#fa5252]">
-                              · {probe.error || '不可用'}
-                            </span>
-                          )}
-                        </span>
-                      </span>
-                      <svg
-                        className="h-4 w-4 shrink-0 text-white/55"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                        viewBox="0 0 24 24"
-                        aria-hidden="true"
-                      >
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M9 18l6-6-6-6" />
-                      </svg>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {highMatchHits.length > 0 && lowMatchHits.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setShowLowMatchSources((v) => !v)}
-                  className="mt-2.5 w-full rounded-xl border border-white/10 bg-white/[0.03] py-2 text-[11px] text-white/55 transition hover:bg-white/[0.07] hover:text-white/80"
-                >
-                  {showLowMatchSources
-                    ? '收起低匹配候选'
-                    : `展开另外 ${lowMatchHits.length} 条低匹配候选`}
-                </button>
-              )}
-            </section>
           </aside>
         </div>
       </div>
