@@ -148,7 +148,15 @@ export interface SiliconMovieDetails {
   source: 'yingxia-tmdb' | 'none';
 }
 
-export const YINGXIA_TMDB_ENDPOINT = 'https://yingxia-tmdb.getmegaportal.com';
+function normalizeMetaWorkerOrigin(raw?: string): string {
+  const clean = (raw || '').trim().replace(/\/+$/, '');
+  if (!clean) return 'https://tmdb.zobby.dpdns.org';
+  return clean.replace(/\/v1$/i, '');
+}
+
+export const YINGXIA_TMDB_ENDPOINT = normalizeMetaWorkerOrigin(
+  process.env.NEXT_PUBLIC_META_WORKER_URL
+);
 
 export function inferSiliconMediaType(type?: string): 'movie' | 'tv' {
   const t = (type || '').toLowerCase();
