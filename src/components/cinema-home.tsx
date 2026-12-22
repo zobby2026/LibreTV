@@ -180,16 +180,100 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
   const heroCount = heroSlides.length;
 
   // 仅驱动底层环境光晕 --hero-a，控件固定使用 CSS 中的 --a: #dba64a
-  const { accentColor: heroGlowHex, accentRgb: heroGlowRgb } = useMemo(() => {
-    const activeSlide = heroSlides[heroIdx];
-    if (activeSlide) {
+  const sampledColorCacheRef = useRef<Map<string, { accentColor: string; accentRgb: string }>>(new Map());
+  const [sampledGlow, setSampledGlow] = useState<{ accentColor: string; accentRgb: string } | null>(null);
+
+  const activeHeroSlide = heroSlides[heroIdx];
+  const fallbackGlow = useMemo(() => {
+    if (activeHeroSlide) {
       return {
-        accentColor: activeSlide.accentColor,
-        accentRgb: activeSlide.accentRgb,
+        accentColor: activeHeroSlide.accentColor,
+        accentRgb: activeHeroSlide.accentRgb,
       };
     }
     return calibrateAccentColor('#dba64a');
-  }, [heroIdx, heroSlides]);
+  }, [activeHeroSlide]);
+
+  useEffect(() => {
+    const imgUrl = activeHeroSlide?.backdrop || activeHeroSlide?.poster || '';
+    if (!imgUrl) {
+      setSampledGlow(null);
+      return;
+    }
+    const cached = sampledColorCacheRef.current.get(imgUrl);
+    if (cached) {
+      setSampledGlow(cached);
+      return;
+    }
+
+    let cancelled = false;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.decoding = 'async';
+    img.onload = () => {
+      if (cancelled) return;
+      try {
+        const size = 16;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0, size, size);
+        const { data } = ctx.getImageData(0, 0, size, size);
+
+        let bestR = 0;
+        let bestG = 0;
+        let bestB = 0;
+        let bestWeight = 0;
+        let sumR = 0;
+        let sumG = 0;
+        let sumB = 0;
+        let count = 0;
+
+        for (let i = 0; i < data.length; i += 4) {
+          const r = data[i];
+          const g = data[i + 1];
+          const b = data[i + 2];
+          const a = data[i + 3];
+          if (a < 128) continue;
+          const max = Math.max(r, g, b);
+          const min = Math.min(r, g, b);
+          const lum = (max + min) / 2;
+          const sat = max === 0 ? 0 : (max - min) / max;
+          sumR += r;
+          sumG += g;
+          sumB += b;
+          count += 1;
+          if (lum > 28 && lum < 230 && sat > 0.22) {
+            const weight = sat * (1 - Math.abs(lum - 128) / 140);
+            if (weight > bestWeight) {
+              bestWeight = weight;
+              bestR = r;
+              bestG = g;
+              bestB = b;
+            }
+          }
+        }
+
+        const r = bestWeight > 0 ? bestR : count > 0 ? Math.round(sumR / count) : 219;
+        const g = bestWeight > 0 ? bestG : count > 0 ? Math.round(sumG / count) : 166;
+        const b = bestWeight > 0 ? bestB : count > 0 ? Math.round(sumB / count) : 74;
+        const toHex = (n: number) => Math.max(0, Math.min(255, n)).toString(16).padStart(2, '0');
+        const calibrated = calibrateAccentColor(`#${toHex(r)}${toHex(g)}${toHex(b)}`);
+        sampledColorCacheRef.current.set(imgUrl, calibrated);
+        setSampledGlow(calibrated);
+      } catch {
+        /* 跨域画布不可读时静默回退到默认色 */
+      }
+    };
+    img.src = imgUrl;
+    return () => {
+      cancelled = true;
+    };
+  }, [activeHeroSlide?.backdrop, activeHeroSlide?.poster]);
+
+  const { accentColor: heroGlowHex, accentRgb: heroGlowRgb } = sampledGlow || fallbackGlow;
 
   useEffect(() => {
     document.documentElement.style.setProperty('--hero-a', heroGlowHex);

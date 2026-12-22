@@ -77,9 +77,10 @@ body {
    让首屏有「银幕发光」的错觉，而不是一整块纯色 */
 .dark body {
   background:
-    radial-gradient(120% 60% at 50% -10%, rgba(219, 166, 74, 0.10) 0%, rgba(219, 166, 74, 0.03) 38%, transparent 70%),
+    radial-gradient(120% 60% at 50% -10%, rgba(var(--hero-a-rgb), 0.16) 0%, rgba(var(--hero-a-rgb), 0.05) 40%, transparent 74%),
     linear-gradient(180deg, #0a0b0d 0%, #08090b 55%, #060709 100%);
   background-attachment: fixed;
+  transition: background-color 0.7s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* 浅色主题：暖纸质，顶部带一层更淡的金色光晕 */
@@ -345,7 +346,10 @@ body {
   --hero-a: #dba64a;
   --hero-a-rgb: 219, 166, 74;
 }
-.cinema-app { background: #08090b; color: #f3efe6; }
+.cinema-app {
+  background-color: #08090b;
+  color: #f3efe6;
+}
 .cinema-app .font-serif { font-family: "Songti SC", "Noto Serif SC", Georgia, serif; }
 .cinema-app .font-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
 .brand-wordmark {
@@ -367,12 +371,17 @@ body {
 .no-scrollbar { scrollbar-width: none; }
 .glass { background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .12); }
 #glow {
-  position: fixed; top: 0; left: 0; right: 0; height: 42vh; z-index: 0; pointer-events: none;
-  background-color: var(--hero-a);
-  opacity: .30;
-  transition: background-color 0.7s cubic-bezier(0.22, 1, 0.36, 1);
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 78vh;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(95% 70% at 50% 0%, rgba(var(--hero-a-rgb), 0.34) 0%, rgba(var(--hero-a-rgb), 0.14) 45%, transparent 78%),
+    linear-gradient(to bottom, rgba(var(--hero-a-rgb), 0.20) 0%, rgba(var(--hero-a-rgb), 0.06) 55%, transparent 100%);
+  transition: background 0.75s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.75s ease;
 }
 .rank-stroke {
   font-size: 130px; line-height: 1; font-weight: 800; color: transparent;

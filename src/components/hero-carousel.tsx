@@ -78,7 +78,7 @@ export function HeroCarousel({
 
   return (
     <section
-      className="relative z-10 h-[68svh] min-h-[480px] w-full overflow-hidden bg-[#08090b] transition-[transform,opacity] duration-300 ease-out lg:h-[72vh] lg:max-h-[680px]"
+      className="relative z-10 h-[68svh] min-h-[480px] w-full overflow-hidden bg-transparent transition-[transform,opacity] duration-300 ease-out lg:h-[72vh] lg:max-h-[680px]"
       style={{
         transform: scrolled ? 'translate3d(0, -8px, 0)' : 'translate3d(0, 0, 0)',
         opacity: scrolled ? 0.94 : 1,
@@ -127,9 +127,9 @@ export function HeroCarousel({
           return (
             <div
               key={m.id}
-              className="relative flex h-full w-full flex-shrink-0 snap-center flex-col justify-end overflow-hidden bg-[#08090b]"
+              className="relative flex h-full w-full flex-shrink-0 snap-center flex-col justify-end overflow-hidden"
               style={{
-                background: `linear-gradient(155deg, ${m.accentColor}22 0%, #08090b 68%)`,
+                background: `linear-gradient(160deg, rgba(var(--hero-a-rgb), 0.22) 0%, rgba(8,9,11,0.72) 72%, transparent 100%)`,
               }}
             >
               {/* 双层自适应构图 */}
@@ -166,12 +166,12 @@ export function HeroCarousel({
                 </>
               ) : null}
 
-              {/* 三段式暗色渐隐遮罩 */}
+              {/* 三段式暗色渐隐遮罩（底部留出透明过渡，让动态环境色无缝透出） */}
               <div
                 className="pointer-events-none absolute inset-0"
                 style={{
                   background:
-                    'linear-gradient(to top, #08090b 6%, rgba(8,9,11,0.68) 40%, rgba(8,9,11,0.16) 100%)',
+                    'linear-gradient(to top, rgba(var(--hero-a-rgb), 0.16) 0%, rgba(8,9,11,0.72) 22%, rgba(8,9,11,0.44) 52%, rgba(8,9,11,0.14) 100%)',
                 }}
               />
               {/* 左侧暗角增强文字可读性（桌面端） */}

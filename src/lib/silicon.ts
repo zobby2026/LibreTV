@@ -189,6 +189,29 @@ export function buildYingxiaCatalogUrl(feed: string, page = 1, language = 'zh-CN
   return `${YINGXIA_TMDB_ENDPOINT}/v1/catalog?${params.toString()}`;
 }
 
+export function buildYingxiaMetaSearchUrl(query: string, language = 'zh-CN'): string {
+  const params = new URLSearchParams({
+    q: query,
+    language,
+  });
+  return `${YINGXIA_TMDB_ENDPOINT}/v1/search?${params.toString()}`;
+}
+
+export function buildYingxiaNetworkCatalogUrl(
+  networkId: number,
+  page = 1,
+  language = 'zh-CN'
+): string {
+  const params = new URLSearchParams({
+    mode: 'discover',
+    kind: 'tv',
+    networks: String(networkId),
+    page: String(page),
+    language,
+  });
+  return `${YINGXIA_TMDB_ENDPOINT}/v1/catalog/search?${params.toString()}`;
+}
+
 /**
  * MetadataProxy 图片中继映射：
  * - 默认走 Worker 中继 `${YINGXIA_TMDB_ENDPOINT}/v1/proxy/images.tmdb.org/t/p/...`
