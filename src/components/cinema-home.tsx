@@ -38,7 +38,7 @@ const SOURCE_TIMEOUT_MS = 3000;
 type DisplayCatalogItem = CatalogItem & { ratings?: SiliconRatings };
 type DisplayBoard = { id: string; name: string; sub: string; items: DisplayCatalogItem[] };
 
-function siliconMovieToCatalogItem(m: SiliconMovieItem): DisplayCatalogItem {
+function siliconMovieToCatalogItem(m: SiliconMovieItem | HeroSlideItem): DisplayCatalogItem {
   return {
     id: m.id,
     t: m.title,

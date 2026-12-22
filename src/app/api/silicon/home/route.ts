@@ -8,6 +8,7 @@ import {
   type SiliconBoard,
   type SiliconHomePayload,
   type SiliconMovieItem,
+  type SiliconRatings,
 } from '@/lib/silicon';
 
 export const runtime = 'nodejs';
@@ -17,7 +18,7 @@ const TEN_MINUTES = 600;
 const UA = 'Yingxia-Web/1.0';
 
 const YINGXIA_FEEDS = [
-  { id: 'featured', feed: 'featured', name: '今日精选', sub: '映匣推荐' },
+  { id: 'featured', feed: 'featured', name: '今日精选', sub: '热门推荐' },
   { id: 'trending', feed: 'trending', name: '本周趋势', sub: '全球热榜' },
   { id: 'nowPlaying', feed: 'nowPlaying', name: '正在热映', sub: '院线新片' },
   { id: 'television', feed: 'television', name: '热门剧集', sub: '高热度追剧' },
@@ -37,7 +38,10 @@ interface YingxiaCatalogItem {
   overview?: string;
   poster?: string;
   backdrop?: string;
+  heroPoster?: string;
+  logo?: string;
   rating?: number;
+  ratings?: SiliconRatings;
 }
 
 function mapCatalogItem(raw: YingxiaCatalogItem, idx: number): SiliconMovieItem | null {
@@ -61,10 +65,13 @@ function mapCatalogItem(raw: YingxiaCatalogItem, idx: number): SiliconMovieItem 
     type: isTv ? '剧集' : '电影',
     poster: raw.poster || '',
     backdrop: raw.backdrop || '',
-    overview: overview || '暂无简介',
-    aiIntro: overview ? overview.slice(0, 68) : '精选高分影视',
+    heroPoster: raw.heroPoster || undefined,
+    logo: raw.logo || undefined,
+    overview: overview || '',
+    aiIntro: '',
     accentColor: calibrated.accentColor,
     accentRgb: calibrated.accentRgb,
+    ratings: raw.ratings && typeof raw.ratings === 'object' ? raw.ratings : undefined,
   };
 }
 
@@ -124,7 +131,10 @@ export async function GET(req: Request) {
       });
     }
 
-    const featuredBoard = boards.find((b) => b.id === 'featured') || boards.find((b) => b.id === 'trending') || boards[0];
+    const featuredBoard =
+      boards.find((b) => b.id === 'featured') ||
+      boards.find((b) => b.id === 'trending') ||
+      boards[0];
     const hero = featuredBoard.items.slice(0, 10);
     const displayBoards = boards.filter((b) => b.id !== 'featured');
 
