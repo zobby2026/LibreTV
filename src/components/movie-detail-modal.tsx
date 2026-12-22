@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SiliconProbeResult } from '@/app/api/silicon/probe/route';
 import type { SiliconSourceHit } from '@/app/api/silicon/search/route';
-import type { CatalogItem } from '@/lib/catalog';
 import type { SiliconCastMember, SiliconMovieDetails, SiliconRatings } from '@/lib/silicon';
 import {
   assessSourceMatch,
@@ -17,8 +16,21 @@ import { CinemaImg } from './cinema-img';
 import { DecisionCard } from './decision-card';
 import { fetchSiliconDetailsCached, TitleLogo } from './title-logo';
 
+export interface DetailMovieInput {
+  id?: string | number;
+  t: string;
+  y?: number;
+  d?: string;
+  r?: number;
+  ty?: string;
+  poster?: string;
+  backdrop?: string;
+  logo?: string;
+  w?: string;
+}
+
 interface MovieDetailModalProps {
-  movie: CatalogItem;
+  movie: DetailMovieInput;
   hits: SearchResultItem[];
   hitsLoading: boolean;
   isAdmin: boolean;
@@ -303,6 +315,8 @@ export function MovieDetailModal({
   onClose,
   onPlay,
 }: MovieDetailModalProps) {
+  const movieId = movie.id ?? movie.t;
+  const movieType = movie.ty ?? '';
   const [details, setDetails] = useState<SiliconMovieDetails | null>(null);
   const [detailsLoading, setDetailsLoading] = useState(true);
   const [backdropFailed, setBackdropFailed] = useState(false);
@@ -333,7 +347,7 @@ export function MovieDetailModal({
     setTrailerTitle('');
     setTrailerError('');
 
-    const detailsPromise = fetchSiliconDetailsCached(movie.id, movie.ty, movie.t).then((res) => {
+    const detailsPromise = fetchSiliconDetailsCached(movieId, movieType, movie.t).then((res) => {
       if (!cancelled && seq === matchSeqRef.current) setDetails(res);
       return res;
     });
@@ -452,7 +466,7 @@ export function MovieDetailModal({
     return () => {
       cancelled = true;
     };
-  }, [movie.id, movie.t, movie.ty, movie.y]);
+  }, [movieId, movie.t, movieType, movie.y]);
 
   const matchTarget = useMemo<MatchTarget>(
     () => ({
@@ -595,7 +609,7 @@ export function MovieDetailModal({
   const probedKeysRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     probedKeysRef.current.clear();
-  }, [movie.id]);
+  }, [movieId]);
 
   useEffect(() => {
     const expectedMinutes = matchTarget.runtimeMinutes || 0;
@@ -737,8 +751,8 @@ export function MovieDetailModal({
 
           <div className="relative z-10 max-w-xl">
             <TitleLogo
-              id={movie.id}
-              type={movie.ty}
+              id={movieId}
+              type={movieType}
               title={movie.t}
               initialLogo={details?.logo || movie.logo}
               size="detail"

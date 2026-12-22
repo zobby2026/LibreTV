@@ -35,7 +35,6 @@ import type { SearchResultItem, SourceConfig } from '@/lib/types';
 const CurateStage = dynamic(() => import('./curate-stage').then((m) => m.CurateStage), { ssr: false });
 const FestivalResult = dynamic(() => import('./festival-result').then((m) => m.FestivalResult), { ssr: false });
 const DirectSearchPanel = dynamic(() => import('./direct-search-panel').then((m) => m.DirectSearchPanel), { ssr: false });
-const DecisionCard = dynamic(() => import('./decision-card').then((m) => m.DecisionCard), { ssr: false });
 const AccountPanel = dynamic(() => import('./account-panel').then((m) => m.AccountPanel), { ssr: false });
 const AiConfigDialog = dynamic(() => import('./ai-config-dialog').then((m) => m.AiConfigDialog), { ssr: false });
 const SourceManagerDrawer = dynamic(() => import('./source-manager').then((m) => m.SourceManagerDrawer), { ssr: false });
