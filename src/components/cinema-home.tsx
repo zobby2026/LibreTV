@@ -370,11 +370,13 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
     }
   };
 
-  const play = (item: SearchResultItem) => {
+  const play = (item: SearchResultItem, opts?: { index?: number; episodeUrl?: string }) => {
     router.push(
       buildWatchUrl({
         sourceKey: item.sourceKey,
         vodId: item.vodId,
+        index: opts?.index,
+        episodeUrl: opts?.episodeUrl,
         title: item.name,
         sourceUrl: item.sourceUrl,
       })
