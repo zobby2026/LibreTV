@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-22T01:56:45.482Z",
+  "updated_at": "2026-12-23T00:07:02.260Z",
   "source": "douban",
   "hero": [
     {
@@ -119,7 +119,7 @@
       "t": "心迷宫之三重罪",
       "y": 2026,
       "d": "2026",
-      "r": 5.9,
+      "r": 5.7,
       "a": "#e86f51",
       "b": "#2b130e",
       "ty": "电影",
@@ -266,7 +266,7 @@
           "t": "心迷宫之三重罪",
           "y": 2026,
           "d": "2026",
-          "r": 5.9,
+          "r": 5.7,
           "a": "#e86f51",
           "b": "#2b130e",
           "ty": "电影",
@@ -353,6 +353,20 @@
           "w": "2026 / 中国大陆 / 剧情 古装 / 张黎 / 成毅 林更新"
         },
         {
+          "id": "db_36678425",
+          "t": "新聊斋",
+          "y": 2026,
+          "d": "2026",
+          "r": 0,
+          "a": "#7ae582",
+          "b": "#0d2412",
+          "ty": "剧集",
+          "kind": "剧集",
+          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2938311030.jpg",
+          "backdrop": "",
+          "w": "2026 / 中国大陆 / 剧情 爱情 奇幻 / 沙维琪 / 张淼怡 常华森"
+        },
+        {
           "id": "db_36924132",
           "t": "梦响年代",
           "y": 2026,
@@ -381,18 +395,18 @@
           "w": "2026 / 中国大陆 / 剧情 悬疑 犯罪 / 郑晓龙 金晔 / 郭京飞 宋茜"
         },
         {
-          "id": "db_36678425",
-          "t": "新聊斋",
+          "id": "db_34607563",
+          "t": "第二个信号",
           "y": 2026,
           "d": "2026",
-          "r": 0,
-          "a": "#7ae582",
-          "b": "#0d2412",
+          "r": 9.2,
+          "a": "#ffd27a",
+          "b": "#29200b",
           "ty": "剧集",
           "kind": "剧集",
-          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2938311030.jpg",
+          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937733355.jpg",
           "backdrop": "",
-          "w": "2026 / 中国大陆 / 剧情 爱情 奇幻 / 沙维琪 / 张淼怡 常华森"
+          "w": "2026 / 韩国 / 剧情 悬疑 犯罪 / 安泰镇 / 李帝勋 金惠秀"
         },
         {
           "id": "db_37806882",
@@ -409,32 +423,18 @@
           "w": "2026 / 韩国 / 剧情 喜剧 爱情 / 朴丹熙 / 任时完 薛仁雅"
         },
         {
-          "id": "db_34607563",
-          "t": "第二个信号",
+          "id": "db_36779981",
+          "t": "火场追凶",
           "y": 2026,
           "d": "2026",
-          "r": 9.2,
+          "r": 0,
           "a": "#ffd27a",
           "b": "#29200b",
           "ty": "剧集",
           "kind": "剧集",
-          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937733355.jpg",
+          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2938188902.jpg",
           "backdrop": "",
-          "w": "2026 / 韩国 / 剧情 悬疑 犯罪 / 安泰镇 / 李帝勋 金惠秀"
-        },
-        {
-          "id": "db_36528284",
-          "t": "隐瞒之事",
-          "y": 2026,
-          "d": "2026",
-          "r": 0,
-          "a": "#4ecdc4",
-          "b": "#0b2220",
-          "ty": "剧集",
-          "kind": "剧集",
-          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2921305953.jpg",
-          "backdrop": "",
-          "w": "2026 / 中国大陆 / 剧情 爱情 悬疑 犯罪 / 连奕琦 / 陈晓 杨子姗"
+          "w": "2026 / 中国大陆 / 剧情 悬疑 犯罪 / 邢键钧 宁晓坡 / 许凯 刘奕铁"
         }
       ]
     },
@@ -489,21 +489,6 @@
           "w": "2026 / 中国大陆 / 剧情 古装 / 张黎 / 成毅 林更新"
         },
         {
-          "id": "db_37463990",
-          "t": "疾风劲草",
-          "y": 2026,
-          "d": "2026",
-          "r": 6.6,
-          "a": "#7ae582",
-          "b": "#0d2412",
-          "ty": "剧集",
-          "kind": "剧集",
-          "rg": "大陆",
-          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937884538.jpg",
-          "backdrop": "",
-          "w": "2026 / 中国大陆 / 剧情 悬疑 犯罪 / 郑晓龙 金晔 / 郭京飞 宋茜"
-        },
-        {
           "id": "db_36678425",
           "t": "新聊斋",
           "y": 2026,
@@ -519,6 +504,21 @@
           "w": "2026 / 中国大陆 / 剧情 爱情 奇幻 / 沙维琪 / 张淼怡 常华森"
         },
         {
+          "id": "db_37463990",
+          "t": "疾风劲草",
+          "y": 2026,
+          "d": "2026",
+          "r": 6.6,
+          "a": "#7ae582",
+          "b": "#0d2412",
+          "ty": "剧集",
+          "kind": "剧集",
+          "rg": "大陆",
+          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937884538.jpg",
+          "backdrop": "",
+          "w": "2026 / 中国大陆 / 剧情 悬疑 犯罪 / 郑晓龙 金晔 / 郭京飞 宋茜"
+        },
+        {
           "id": "db_36883926",
           "t": "心诉",
           "y": 2026,
@@ -532,21 +532,6 @@
           "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2920906575.jpg",
           "backdrop": "",
           "w": "2026 / 中国大陆 / 剧情 悬疑 / 王之 / 王阳 孙千"
-        },
-        {
-          "id": "db_36528284",
-          "t": "隐瞒之事",
-          "y": 2026,
-          "d": "2026",
-          "r": 0,
-          "a": "#4ecdc4",
-          "b": "#0b2220",
-          "ty": "剧集",
-          "kind": "剧集",
-          "rg": "大陆",
-          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2921305953.jpg",
-          "backdrop": "",
-          "w": "2026 / 中国大陆 / 剧情 爱情 悬疑 犯罪 / 连奕琦 / 陈晓 杨子姗"
         },
         {
           "id": "db_36779981",
@@ -592,6 +577,21 @@
           "poster": "/api/img?url=https%3A%2F%2Fimg2.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2936709341.jpg",
           "backdrop": "",
           "w": "2026 / 中国大陆 / 剧情 / 张晓波 / 肖战 倪大红"
+        },
+        {
+          "id": "db_36528284",
+          "t": "隐瞒之事",
+          "y": 2026,
+          "d": "2026",
+          "r": 0,
+          "a": "#4ecdc4",
+          "b": "#0b2220",
+          "ty": "剧集",
+          "kind": "剧集",
+          "rg": "大陆",
+          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2921305953.jpg",
+          "backdrop": "",
+          "w": "2026 / 中国大陆 / 剧情 爱情 悬疑 犯罪 / 连奕琦 / 陈晓 杨子姗"
         }
       ]
     },
@@ -616,19 +616,19 @@
           "w": "2026 / 韩国 / 剧情 爱情 历史 / 李允正 / 宋慧乔 孔刘"
         },
         {
-          "id": "db_37806882",
-          "t": "我的有罪之人",
+          "id": "db_34607563",
+          "t": "第二个信号",
           "y": 2026,
           "d": "2026",
-          "r": 8.4,
-          "a": "#ff8c42",
-          "b": "#2b1608",
+          "r": 9.2,
+          "a": "#ffd27a",
+          "b": "#29200b",
           "ty": "剧集",
           "kind": "剧集",
           "rg": "日韩",
-          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2935797899.jpg",
+          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937733355.jpg",
           "backdrop": "",
-          "w": "2026 / 韩国 / 剧情 喜剧 爱情 / 朴丹熙 / 任时完 薛仁雅"
+          "w": "2026 / 韩国 / 剧情 悬疑 犯罪 / 安泰镇 / 李帝勋 金惠秀"
         },
         {
           "id": "db_37855767",
@@ -646,19 +646,19 @@
           "w": "2026 / 韩国 / 动作 惊悚 犯罪 奇幻 / 金政敏 / 裴斗娜 白润植"
         },
         {
-          "id": "db_34607563",
-          "t": "第二个信号",
+          "id": "db_37806882",
+          "t": "我的有罪之人",
           "y": 2026,
           "d": "2026",
-          "r": 9.2,
-          "a": "#ffd27a",
-          "b": "#29200b",
+          "r": 8.4,
+          "a": "#ff8c42",
+          "b": "#2b1608",
           "ty": "剧集",
           "kind": "剧集",
           "rg": "日韩",
-          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937733355.jpg",
+          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2935797899.jpg",
           "backdrop": "",
-          "w": "2026 / 韩国 / 剧情 悬疑 犯罪 / 安泰镇 / 李帝勋 金惠秀"
+          "w": "2026 / 韩国 / 剧情 喜剧 爱情 / 朴丹熙 / 任时完 薛仁雅"
         },
         {
           "id": "db_37069670",
@@ -676,6 +676,21 @@
           "w": "2026 / 韩国 / 剧情 动作 悬疑 / 刘仁植 / 金裕贞 朴珍荣"
         },
         {
+          "id": "db_37441663",
+          "t": "代考风暴",
+          "y": 2026,
+          "d": "2026",
+          "r": 7.4,
+          "a": "#e86f51",
+          "b": "#2b130e",
+          "ty": "剧集",
+          "kind": "剧集",
+          "rg": "日韩",
+          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937343317.jpg",
+          "backdrop": "",
+          "w": "2026 / 韩国 / 惊悚 犯罪 / 朴昭妍 / 裴贤圣 车康允"
+        },
+        {
           "id": "db_37235560",
           "t": "Doctor X：白色黑手党时代",
           "y": 2026,
@@ -689,21 +704,6 @@
           "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2935916102.jpg",
           "backdrop": "",
           "w": "2026 / 韩国 / 剧情 / 李正林 / 金智媛 李姃垠"
-        },
-        {
-          "id": "db_37441663",
-          "t": "代考风暴",
-          "y": 2026,
-          "d": "2026",
-          "r": 7.5,
-          "a": "#e86f51",
-          "b": "#2b130e",
-          "ty": "剧集",
-          "kind": "剧集",
-          "rg": "日韩",
-          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937343317.jpg",
-          "backdrop": "",
-          "w": "2026 / 韩国 / 惊悚 犯罪 / 朴昭妍 / 裴贤圣 车康允"
         },
         {
           "id": "db_37210712",
@@ -800,20 +800,6 @@
           "w": "2026 / 英国 爱尔兰 / 喜剧 动画 / Luke Allen Oliver Hamilton / 乔治·根迪 安比卡·茂德"
         },
         {
-          "id": "db_37923549",
-          "t": "FX战士久留美",
-          "y": 2026,
-          "d": "2026",
-          "r": 7.9,
-          "a": "#ff8c42",
-          "b": "#2b1608",
-          "ty": "剧集",
-          "kind": "动画",
-          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2935924656.jpg",
-          "backdrop": "",
-          "w": "2026 / 日本 / 动画 / 小川优树 / 铃木爱奈 濑户麻沙美"
-        },
-        {
           "id": "db_37813694",
           "t": "愚者之夜",
           "y": 2026,
@@ -828,6 +814,20 @@
           "w": "2026 / 日本 / 剧情 科幻 动画 / 汤川敦之 / 内山昂辉 寿美菜子"
         },
         {
+          "id": "db_37923549",
+          "t": "FX战士久留美",
+          "y": 2026,
+          "d": "2026",
+          "r": 7.9,
+          "a": "#ff8c42",
+          "b": "#2b1608",
+          "ty": "剧集",
+          "kind": "动画",
+          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2935924656.jpg",
+          "backdrop": "",
+          "w": "2026 / 日本 / 动画 / 小川优树 / 铃木爱奈 濑户麻沙美"
+        },
+        {
           "id": "db_37317360",
           "t": "青之芦苇 第二季",
           "y": 2026,
@@ -840,6 +840,20 @@
           "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2933571707.jpg",
           "backdrop": "",
           "w": "2026 / 日本 / 动画 运动 / 横山和基 / 大铃功起  橘龙丸"
+        },
+        {
+          "id": "db_37937084",
+          "t": "你好、我是受心上人所托来做恋爱药的魔女。",
+          "y": 2026,
+          "d": "2026",
+          "r": 7.5,
+          "a": "#7ae582",
+          "b": "#0d2412",
+          "ty": "剧集",
+          "kind": "动画",
+          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2935817685.jpg",
+          "backdrop": "",
+          "w": "2026 / 日本 / 爱情 动画 奇幻 / 草川启造 / 小松未可子 阿座上洋平"
         },
         {
           "id": "db_38396475",
@@ -870,25 +884,11 @@
           "w": "2026 / 中国大陆 / 动画 奇幻 / 陈柏亦 王剑 / 魏一凡 荆俊威"
         },
         {
-          "id": "db_37937084",
-          "t": "你好、我是受心上人所托来做恋爱药的魔女。",
-          "y": 2026,
-          "d": "2026",
-          "r": 7.5,
-          "a": "#7ae582",
-          "b": "#0d2412",
-          "ty": "剧集",
-          "kind": "动画",
-          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2935817685.jpg",
-          "backdrop": "",
-          "w": "2026 / 日本 / 爱情 动画 奇幻 / 草川启造 / 小松未可子 阿座上洋平"
-        },
-        {
           "id": "db_38540867",
           "t": "冰之城墙 第2季",
           "y": 2026,
           "d": "2026",
-          "r": 8.3,
+          "r": 8.2,
           "a": "#7ae582",
           "b": "#0d2412",
           "ty": "剧集",
@@ -909,7 +909,7 @@
           "t": "以他人之名",
           "y": 2026,
           "d": "2026",
-          "r": 8.5,
+          "r": 8.4,
           "a": "#ff6b8b",
           "b": "#2b0f18",
           "ty": "电影",
@@ -937,7 +937,7 @@
           "t": "古宅老友记：巴顿庄园鬼上身",
           "y": 2026,
           "d": "2026",
-          "r": 8.5,
+          "r": 8.4,
           "a": "#ff8c42",
           "b": "#2b1608",
           "ty": "电影",
@@ -1058,10 +1058,10 @@
     },
     {
       "id": "ed_mood_2",
-      "badge": "🌙 周二放映指南",
-      "title": "周二晚上的电子布洛芬：3 部看完心情变轻的片",
+      "badge": "🌙 周三放映指南",
+      "title": "周三晚上的电子布洛芬：3 部看完心情变轻的片",
       "sub": "零压力下饭与情绪充电",
-      "query": "适合周二晚上放松解压、节奏轻快、画面治愈的高分电影或剧集",
+      "query": "适合周三晚上放松解压、节奏轻快、画面治愈的高分电影或剧集",
       "accent": "#5ea8ff"
     },
     {
@@ -1085,9 +1085,9 @@
     },
     {
       "emoji": "🎬",
-      "label": "周二片单",
+      "label": "周三片单",
       "sub": "今日专属氛围",
-      "query": "适合周二看的氛围感强、口碑在线的电影",
+      "query": "适合周三看的氛围感强、口碑在线的电影",
       "bg": "linear-gradient(135deg,#1d2d44,#0b1320)",
       "hot": true,
       "slot": "any"
@@ -1095,7 +1095,7 @@
   ],
   "placeholders": [
     "像《复仇者联盟5》一样停不下来的反转悬疑",
-    "周二晚上的电子布洛芬轻喜剧",
+    "周三晚上的电子布洛芬轻喜剧",
     "近期豆瓣口碑爆棚、后劲极大的佳片",
     "除了《悲惨世界》，再来部冷门高分片"
   ]
