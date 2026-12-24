@@ -8,6 +8,7 @@ import {
   isPasswordConfigured,
 } from '@/lib/auth';
 import { countUsers, createFirstAdmin } from '@/lib/user-store';
+import { describeStorageError } from '@/lib/document-store';
 
 export const runtime = 'nodejs';
 
@@ -52,7 +53,7 @@ export async function POST(req: Request) {
   } catch (err) {
     console.error('[zobby] 读取用户存储失败', err);
     return NextResponse.json(
-      { success: false, error: '服务端数据目录不可写，请检查 data 目录权限' },
+      { success: false, error: describeStorageError(err, '读取用户存储失败，请检查存储服务状态') },
       { status: 500 }
     );
   }
@@ -78,7 +79,7 @@ export async function POST(req: Request) {
   } catch (err) {
     console.error('[zobby] 初始化失败', err);
     return NextResponse.json(
-      { success: false, error: '写入失败：服务端数据目录不可写' },
+      { success: false, error: describeStorageError(err, '初始化保存失败，请检查服务端存储服务') },
       { status: 500 }
     );
   }

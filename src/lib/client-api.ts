@@ -147,7 +147,7 @@ export const api = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username, password, setupKey }),
-      timeoutMs: 15_000,
+      timeoutMs: 25_000,
     }),
 
   /** 登录：用户名 + 密码。只有一个账号时 username 可省略 */
@@ -156,7 +156,7 @@ export const api = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username, password }),
-      timeoutMs: 15_000,
+      timeoutMs: 25_000,
     }),
 
   /** 邀请码注册（一次性码），成功后直接建立会话 */
@@ -165,7 +165,7 @@ export const api = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code, username, password }),
-      timeoutMs: 15_000,
+      timeoutMs: 25_000,
     }),
 
   logout: () => request<{ success: boolean }>('/api/auth', { method: 'DELETE' }),

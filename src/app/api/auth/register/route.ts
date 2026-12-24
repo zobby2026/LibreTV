@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { applySessionCookie, checkRateLimit, clearRateLimit, clientIp } from '@/lib/auth';
+import { describeStorageError } from '@/lib/document-store';
 import { registerWithInvite } from '@/lib/user-store';
 
 export const runtime = 'nodejs';
@@ -37,7 +38,7 @@ export async function POST(req: Request) {
   } catch (err) {
     console.error('[zobby] 注册失败', err);
     return NextResponse.json(
-      { success: false, error: '注册保存失败，请检查服务端存储服务后重试' },
+      { success: false, error: describeStorageError(err, '注册保存失败，请检查服务端存储服务后重试') },
       { status: 500 }
     );
   }

@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { hashPassword, needsPasswordRehash, verifyPassword } from './passwords';
-import { deleteStored, ensureDataStore, readStoredJson, writeStoredJson } from './document-store';
+import { deleteStored, ensureDataStore, readStoredJson, usesWorkersKv, writeStoredJson } from './document-store';
 import type { InviteRecord, PublicUser, SharedConfig, UserDataPayload, UserRole } from './user-types';
 
 /**
@@ -41,6 +41,10 @@ interface StoreGlobal {
 const g = globalThis as unknown as StoreGlobal;
 
 function serialize<T>(fn: () => Promise<T>): Promise<T> {
+  // Cloudflare Workers 禁止跨请求复用 Promise / I/O 上下文：
+  // 多个请求串联在 globalThis 队列上会触发 "Cannot perform I/O on behalf of a different request"
+  // 或在前序请求取消后永久挂起，导致后续注册/登录持续 500 或超时。
+  if (usesWorkersKv()) return fn();
   const prev = g.__ltvUserQueue ?? Promise.resolve();
   const next = prev.then(fn, fn);
   g.__ltvUserQueue = next.catch(() => undefined);
@@ -122,6 +126,8 @@ async function initOnce(): Promise<void> {
 }
 
 export function ensureStore(): Promise<void> {
+  // Workers KV 模式下绑定随每次请求挂在请求上下文中，不能跨请求缓存 Promise
+  if (usesWorkersKv()) return ensureDataStore();
   if (!g.__ltvInit) {
     g.__ltvInit = serialize(initOnce).catch((err) => {
       // 初始化失败允许下次重试
@@ -257,12 +263,14 @@ export async function registerWithInvite(input: {
   if (!code) return { ok: false, error: '请填写邀请码' };
 
   return serialize(async () => {
-    const invitesFile = await readStoredJson<InvitesFile>(INVITES_KEY, { invites: [] });
+    const [invitesFile, users] = await Promise.all([
+      ensureStore().then(() => readStoredJson<InvitesFile>(INVITES_KEY, { invites: [] })),
+      readUsers(),
+    ]);
     const invite = invitesFile.invites.find((i) => i.code === code);
     if (!invite) return { ok: false, error: '邀请码无效' };
     if (invite.usedAt) return { ok: false, error: '邀请码已被使用' };
 
-    const users = await readUsers();
     const lower = input.username.trim().toLowerCase();
     if (users.some((u) => u.usernameLower === lower)) {
       return { ok: false, error: '该用户名已被占用' };

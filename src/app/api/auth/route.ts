@@ -7,6 +7,7 @@ import {
   clientIp,
   sessionUserId,
 } from '@/lib/auth';
+import { describeStorageError } from '@/lib/document-store';
 import { authenticate, countUsers, findUserById, getSoleUsername } from '@/lib/user-store';
 import type { AuthUserResponse } from '@/lib/user-types';
 
@@ -50,7 +51,7 @@ export async function POST(req: Request) {
   } catch (err) {
     console.error('[zobby] 读取用户存储失败', err);
     return NextResponse.json(
-      { success: false, error: '读取用户存储失败，请检查存储服务状态' },
+      { success: false, error: describeStorageError(err, '读取用户存储失败，请检查存储服务状态') },
       { status: 500 }
     );
   }
@@ -81,7 +82,7 @@ export async function POST(req: Request) {
   } catch (err) {
     console.error('[zobby] 登录校验异常', err);
     return NextResponse.json(
-      { success: false, error: '登录校验失败，请重试或联系管理员重置密码' },
+      { success: false, error: describeStorageError(err, '登录校验失败，请重试或联系管理员重置密码') },
       { status: 500 }
     );
   }

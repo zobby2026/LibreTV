@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { readStoredJson, usesWorkersKv, writeStoredJson } from './document-store';
+import { describeStorageError, readStoredJson, usesWorkersKv, writeStoredJson } from './document-store';
 
 const CLOUDFLARE_CONTEXT = Symbol.for('__cloudflare-context__');
 
@@ -54,5 +54,27 @@ describe('document store', () => {
     const read = await readStoredJson<{ users: unknown[] }>('users.json', { users: [{ id: 'fallback' }] });
     expect(read.users).toEqual([]);
     expect(saved.has('users.json')).toBe(true);
+  });
+
+  it('检测到 LIBRETV_DATA 绑定时自动走 KV，不依赖 userAgent', () => {
+    delete process.env.LIBRETV_STORAGE;
+    (globalThis as Record<symbol, unknown>)[CLOUDFLARE_CONTEXT] = {
+      env: {
+        LIBRETV_DATA: {
+          async get() { return null; },
+          async put() {},
+          async delete() {},
+        },
+      },
+    };
+    expect(usesWorkersKv()).toBe(true);
+  });
+
+  it('describeStorageError 能区分常见 KV 与存储故障', () => {
+    expect(describeStorageError(new Error('Cloudflare KV 绑定 LIBRETV_DATA 不存在'))).toContain('LIBRETV_DATA');
+    expect(describeStorageError(new Error('Cannot perform I/O on behalf of a different request'))).toContain('上下文异常');
+    expect(describeStorageError(new Error('KV PUT failed: 429 Too Many Requests'))).toContain('限流');
+    expect(describeStorageError(new SyntaxError('Unexpected token x in JSON'))).toContain('格式异常');
+    expect(describeStorageError(new Error('custom boom'), '注册失败')).toBe('注册失败（custom boom）');
   });
 });
