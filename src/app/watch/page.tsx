@@ -263,11 +263,9 @@ function WatchContent() {
   }
 
   return (
-    <div className="cinema-app relative flex min-h-screen flex-col text-[#f3efe6]">
-      <div id="glow" style={{ backgroundColor: 'var(--a)' }} />
-
-      {/* 毛玻璃顶栏 */}
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#08090b]/85 backdrop-blur-2xl">
+    <div className="cinema-app relative flex min-h-screen flex-col bg-black text-[#f3efe6]">
+      {/* 纯黑毛玻璃顶栏 */}
+      <header className="sticky top-0 z-40 border-b border-white/10 bg-black/90 backdrop-blur-2xl">
         <div className="mx-auto flex h-14 max-w-7xl items-center gap-2.5 px-3 lg:px-6">
           <BackButton />
           <HomeButton />

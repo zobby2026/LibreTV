@@ -166,12 +166,21 @@ export function HeroCarousel({
                 </>
               ) : null}
 
-              {/* 三段式暗色渐隐遮罩（底部留出透明过渡，让动态环境色无缝透出） */}
+              {/* 底部渐进虚化带（保留海报原色，仅把底部雾化融进随海报取色的页面背景） */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-[36%] backdrop-blur-xl"
+                style={{
+                  WebkitMaskImage: 'linear-gradient(to top, black 0%, rgba(0,0,0,0.7) 42%, transparent 100%)',
+                  maskImage: 'linear-gradient(to top, black 0%, rgba(0,0,0,0.7) 42%, transparent 100%)',
+                }}
+              />
+              {/* 三段式环境色渐隐遮罩（海报保持原色，底部无缝融入随海报主色变化的网站背景） */}
               <div
                 className="pointer-events-none absolute inset-0"
                 style={{
                   background:
-                    'linear-gradient(to top, rgba(var(--hero-a-rgb), 0.16) 0%, rgba(8,9,11,0.72) 22%, rgba(8,9,11,0.44) 52%, rgba(8,9,11,0.14) 100%)',
+                    'linear-gradient(to top, rgba(var(--hero-a-rgb), 0.28) 0%, rgba(8,9,11,0.72) 24%, rgba(8,9,11,0.38) 54%, rgba(8,9,11,0.10) 100%)',
                 }}
               />
               {/* 左侧暗角增强文字可读性（桌面端） */}

@@ -299,7 +299,7 @@ function findCmsTrailerUrl(hits: SiliconSourceHit[]): string {
           TRAILER_EP_RE.test(ep.name) &&
           ep.url &&
           !/\.(html?|php)(\?|#|$)/i.test(ep.url) &&
-          /\.mp4(\?|#|$)/i.test(ep.url)
+          /\.(mp4|m3u8)(\?|#|$)/i.test(ep.url)
         ) {
           return ep.url;
         }
@@ -307,6 +307,44 @@ function findCmsTrailerUrl(hits: SiliconSourceHit[]): string {
     }
   }
   return '';
+}
+
+function shouldDeferHeroTrailer(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return true;
+  } catch {
+    /* 忽略不支持 matchMedia 的环境 */
+  }
+  const conn = (navigator as Navigator & {
+    connection?: { saveData?: boolean; effectiveType?: string };
+  }).connection;
+  if (conn?.saveData) return true;
+  if (conn?.effectiveType === 'slow-2g' || conn?.effectiveType === '2g') return true;
+  return false;
+}
+
+function isHlsUrl(url: string): boolean {
+  return /\.m3u8(\?|#|$)/i.test(url) || /mpegurl/i.test(url);
+}
+
+function formatMonthDay(rawDate: string): string {
+  const m = rawDate.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (!m) return rawDate;
+  return `${Number(m[2])}月${Number(m[3])}日`;
+}
+
+function formatFinishEta(minutes: number, nowMs: number): string {
+  if (!Number.isFinite(minutes) || minutes <= 0) return '';
+  const now = new Date(nowMs);
+  const finish = new Date(nowMs + Math.round(minutes) * 60_000);
+  const hh = String(finish.getHours()).padStart(2, '0');
+  const mm = String(finish.getMinutes()).padStart(2, '0');
+  const isNextDay =
+    finish.getFullYear() !== now.getFullYear() ||
+    finish.getMonth() !== now.getMonth() ||
+    finish.getDate() !== now.getDate();
+  return isNextDay ? `预计次日 ${hh}:${mm} 看完` : `预计 ${hh}:${mm} 看完`;
 }
 
 /**
@@ -360,19 +398,32 @@ export function MovieDetailModal({
   const [probeMap, setProbeMap] = useState<Record<string, SiliconProbeResult>>({});
   const matchSeqRef = useRef(0);
 
-  // Hero 背景静音自动播放预告片状态
+  // Hero 背景静音循环预告片状态（省流 / 减少动态效果下默认停在海报等手动点播）
   const heroBoxRef = useRef<HTMLDivElement | null>(null);
   const heroVideoRef = useRef<HTMLVideoElement | null>(null);
-  const trailerPausedByScrollRef = useRef(false);
-  const trailerUserPausedRef = useRef(false);
+  const heroHlsRef = useRef<{ destroy: () => void } | null>(null);
   const [heroTrailerUrl, setHeroTrailerUrl] = useState('');
+  const [trailerDeferred, setTrailerDeferred] = useState(false);
   const [trailerPlaying, setTrailerPlaying] = useState(false);
+  const [trailerLoading, setTrailerLoading] = useState(false);
   const [trailerMuted, setTrailerMuted] = useState(true);
   const [trailerPaused, setTrailerPaused] = useState(false);
-  const [trailerEnded, setTrailerEnded] = useState(false);
-  const [trailerDisabled, setTrailerDisabled] = useState(false);
+  const [trailerFailed, setTrailerFailed] = useState(false);
+  const [etaNowMs, setEtaNowMs] = useState(() => Date.now());
+
+  const destroyHeroHls = useCallback(() => {
+    if (heroHlsRef.current) {
+      try {
+        heroHlsRef.current.destroy();
+      } catch {
+        /* 忽略销毁异常 */
+      }
+      heroHlsRef.current = null;
+    }
+  }, []);
 
   const stopHeroTrailer = useCallback(() => {
+    destroyHeroHls();
     const vid = heroVideoRef.current;
     if (vid) {
       try {
@@ -384,8 +435,9 @@ export function MovieDetailModal({
       }
     }
     setTrailerPlaying(false);
+    setTrailerLoading(false);
     setTrailerPaused(true);
-  }, []);
+  }, [destroyHeroHls]);
 
   const triggerPlay = useCallback(
     (hit: SearchResultItem, opts?: { index?: number; episodeUrl?: string }) => {
@@ -416,13 +468,12 @@ export function MovieDetailModal({
     setProbeMap({});
     setMatchingPhase('p1');
     setHeroTrailerUrl('');
+    setTrailerDeferred(shouldDeferHeroTrailer());
     setTrailerPlaying(false);
+    setTrailerLoading(false);
     setTrailerMuted(true);
-    setTrailerPaused(false);
-    setTrailerEnded(false);
-    setTrailerDisabled(false);
-    trailerPausedByScrollRef.current = false;
-    trailerUserPausedRef.current = false;
+    setTrailerPaused(shouldDeferHeroTrailer());
+    setTrailerFailed(false);
 
     const detailsPromise = fetchSiliconDetailsCached(movieId, movieType, movie.t).then((res) => {
       if (!cancelled && seq === matchSeqRef.current) setDetails(res);
@@ -546,10 +597,9 @@ export function MovieDetailModal({
     };
   }, [movieId, movie.t, movieType, movie.y, stopHeroTrailer]);
 
-  // 自动解析 Hero 预告片（IMDb GraphQL 优先，失败再尝试 CMS MP4 预告兜底）
+  // 自动解析 Hero 预告片（IMDb GraphQL 优先，失败再尝试 CMS MP4/HLS 预告兜底）
   const trailerKey = details?.trailer?.key || details?.imdbID || '';
   useEffect(() => {
-    if (trailerDisabled) return;
     let cancelled = false;
 
     const loadTrailer = async () => {
@@ -559,10 +609,11 @@ export function MovieDetailModal({
           if (res.ok) {
             const data = (await res.json()) as {
               found?: boolean;
-              trailer?: { streamUrl?: string };
+              trailer?: { streamUrl?: string; mimeType?: string };
             };
             if (!cancelled && data.found && data.trailer?.streamUrl) {
               setHeroTrailerUrl(data.trailer.streamUrl);
+              setTrailerFailed(false);
               return;
             }
           }
@@ -575,6 +626,7 @@ export function MovieDetailModal({
         const cmsTrailer = findCmsTrailerUrl(siliconHits);
         if (cmsTrailer) {
           setHeroTrailerUrl(cmsTrailer);
+          setTrailerFailed(false);
         }
       }
     };
@@ -583,52 +635,84 @@ export function MovieDetailModal({
     return () => {
       cancelled = true;
     };
-  }, [trailerKey, siliconHits, trailerDisabled]);
+  }, [trailerKey, siliconHits]);
 
-  // Hero 预告片 10 秒起播超时保护
+  // 挂载并自动循环播放预告片（支持原生 MP4/HLS + 非 Safari 动态引入 hls.js；省流/减少动态效果下等待手动点播）
+  const startHeroTrailerPlayback = useCallback(async () => {
+    const vid = heroVideoRef.current;
+    if (!vid || !heroTrailerUrl) return;
+    setTrailerLoading(true);
+    setTrailerFailed(false);
+
+    destroyHeroHls();
+    const needsHlsJs =
+      isHlsUrl(heroTrailerUrl) &&
+      !vid.canPlayType('application/vnd.apple.mpegurl');
+
+    try {
+      if (needsHlsJs) {
+        const { default: Hls } = await import('hls.js');
+        if (Hls.isSupported()) {
+          const hls = new Hls({ enableWorker: true, lowLatencyMode: false });
+          heroHlsRef.current = hls;
+          hls.loadSource(heroTrailerUrl);
+          hls.attachMedia(vid);
+          hls.on(Hls.Events.ERROR, (_evt, errData) => {
+            if (errData.fatal) {
+              setTrailerLoading(false);
+              setTrailerFailed(true);
+              setTrailerPlaying(false);
+              setTrailerPaused(true);
+              destroyHeroHls();
+            }
+          });
+        } else {
+          vid.src = heroTrailerUrl;
+        }
+      } else if (vid.getAttribute('src') !== heroTrailerUrl) {
+        vid.src = heroTrailerUrl;
+      }
+
+      vid.loop = true;
+      vid.muted = trailerMuted;
+      await vid.play();
+      setTrailerPaused(false);
+    } catch {
+      // 自动播放被拦截或加载失败时保留静态海报与手动播放按钮
+      setTrailerLoading(false);
+      setTrailerPlaying(false);
+      setTrailerPaused(true);
+    }
+  }, [heroTrailerUrl, trailerMuted, destroyHeroHls]);
+
   useEffect(() => {
-    if (!heroTrailerUrl || trailerPlaying || trailerDisabled || trailerEnded) return;
+    if (!heroTrailerUrl || trailerDeferred) return;
+    void startHeroTrailerPlayback();
+    return () => {
+      destroyHeroHls();
+    };
+  }, [heroTrailerUrl, trailerDeferred, startHeroTrailerPlayback, destroyHeroHls]);
+
+  // Hero 预告片 18 秒起播超时保护（仅停止加载并保留按钮允许手动重试，不永久隐藏）
+  useEffect(() => {
+    if (!heroTrailerUrl || trailerDeferred || trailerPlaying || trailerPaused || trailerFailed) return;
     const timer = window.setTimeout(() => {
       if (!trailerPlaying) {
-        setTrailerDisabled(true);
-        stopHeroTrailer();
+        setTrailerLoading(false);
+        setTrailerFailed(true);
+        setTrailerPaused(true);
+        destroyHeroHls();
+        heroVideoRef.current?.pause();
       }
-    }, 10000);
+    }, 18_000);
     return () => window.clearTimeout(timer);
-  }, [heroTrailerUrl, trailerPlaying, trailerDisabled, trailerEnded, stopHeroTrailer]);
+  }, [heroTrailerUrl, trailerDeferred, trailerPlaying, trailerPaused, trailerFailed, destroyHeroHls]);
 
-  // Hero 滚动离开视口自动暂停 / 滚回自动恢复
+  // 每分钟刷新「预计几点看完」
   useEffect(() => {
-    const el = heroBoxRef.current;
-    if (!el || !heroTrailerUrl || trailerDisabled) return;
-    if (typeof IntersectionObserver === 'undefined') return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const entry = entries[0];
-        const vid = heroVideoRef.current;
-        if (!entry || !vid) return;
-
-        if (entry.intersectionRatio < 0.3) {
-          if (!vid.paused) {
-            trailerPausedByScrollRef.current = true;
-            vid.pause();
-            setTrailerPaused(true);
-          }
-        } else if (entry.intersectionRatio >= 0.5) {
-          if (trailerPausedByScrollRef.current && !trailerUserPausedRef.current && !trailerEnded) {
-            trailerPausedByScrollRef.current = false;
-            void vid.play().catch(() => {});
-            setTrailerPaused(false);
-          }
-        }
-      },
-      { threshold: [0, 0.3, 0.5, 1] }
-    );
-
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [heroTrailerUrl, trailerDisabled, trailerEnded]);
+    const timer = window.setInterval(() => setEtaNowMs(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const rawBanner =
     details?.backdropProxy ||
@@ -1031,22 +1115,20 @@ export function MovieDetailModal({
 
   const toggleTrailerPlayPause = () => {
     const vid = heroVideoRef.current;
-    if (!vid) return;
-    if (trailerEnded) {
-      vid.currentTime = 0;
-      setTrailerEnded(false);
-      trailerUserPausedRef.current = false;
-      void vid.play().catch(() => {});
-      setTrailerPaused(false);
+    if (!vid || !heroTrailerUrl) return;
+    if (trailerDeferred || trailerFailed || (!vid.getAttribute('src') && !heroHlsRef.current)) {
+      setTrailerDeferred(false);
+      setTrailerFailed(false);
+      void startHeroTrailerPlayback();
       return;
     }
     if (vid.paused) {
-      trailerUserPausedRef.current = false;
-      trailerPausedByScrollRef.current = false;
-      void vid.play().catch(() => {});
-      setTrailerPaused(false);
+      void vid.play().then(() => {
+        setTrailerPaused(false);
+      }).catch(() => {
+        setTrailerPaused(true);
+      });
     } else {
-      trailerUserPausedRef.current = true;
       vid.pause();
       setTrailerPaused(true);
     }
@@ -1267,9 +1349,52 @@ export function MovieDetailModal({
     );
   };
 
-  const showHeroVideo = Boolean(heroTrailerUrl && !trailerDisabled);
-  const posterFaded = showHeroVideo && trailerPlaying && !trailerEnded;
+  const showHeroVideo = Boolean(heroTrailerUrl);
+  const posterFaded = showHeroVideo && trailerPlaying && !trailerFailed;
   const activeLightbox = lightboxIndex !== null ? stills[lightboxIndex] ?? null : null;
+
+  const isSeriesLike =
+    seasons.length > 0 || details?.type === 'tv' || /剧|综艺|番|动漫/i.test(movieType);
+
+  const episodeProgressText = useMemo(() => {
+    if (!isSeriesLike) return '';
+    const isEnded = Boolean(details?.status && /ended|canceled|完结|已完/i.test(details.status));
+    if (seasonEpisodes.length > 0) {
+      const aired = seasonEpisodes.filter((ep) => !isAirDateUnaired(ep.airDate));
+      const nextUnaired = seasonEpisodes.find((ep) => isAirDateUnaired(ep.airDate));
+      const latestNum = aired.length > 0 ? aired[aired.length - 1].number : 0;
+      const parts: string[] = [];
+      if (aired.length > 0) {
+        parts.push(`已出 ${aired.length} 集`);
+        parts.push(`更新到第 ${latestNum} 集`);
+      }
+      if (nextUnaired?.airDate) {
+        parts.push(`下一集 ${formatMonthDay(nextUnaired.airDate)} 更新`);
+      } else if (isEnded && aired.length > 0) {
+        parts.push('已完结');
+      }
+      return parts.join(' · ');
+    }
+    if (quickEpisodes.length > 0) {
+      return isEnded
+        ? `已出 ${quickEpisodes.length} 集 · 更新到第 ${quickEpisodes.length} 集 · 已完结`
+        : `已出 ${quickEpisodes.length} 集 · 更新到第 ${quickEpisodes.length} 集`;
+    }
+    return '';
+  }, [isSeriesLike, details?.status, seasonEpisodes, quickEpisodes.length]);
+
+  const etaRuntimeMinutes = useMemo(() => {
+    if (isSeriesLike) {
+      const firstAired = seasonEpisodes.find((ep) => !isAirDateUnaired(ep.airDate));
+      return firstAired?.runtime || seasonEpisodes[0]?.runtime || details?.runtime || 0;
+    }
+    return details?.runtime || 0;
+  }, [isSeriesLike, seasonEpisodes, details?.runtime]);
+
+  const finishEtaLabel = useMemo(
+    () => formatFinishEta(etaRuntimeMinutes, etaNowMs),
+    [etaRuntimeMinutes, etaNowMs]
+  );
 
   return (
     <div
@@ -1297,28 +1422,31 @@ export function MovieDetailModal({
             isPage ? 'aspect-[16/9] max-h-[480px]' : 'aspect-[16/9] max-h-[400px]'
           }`}
         >
-          {/* 后台自动静音播放的 Hero 预告片 */}
+          {/* 后台自动静音循环播放的 Hero 预告片 */}
           {showHeroVideo && (
             <video
               ref={heroVideoRef}
-              src={heroTrailerUrl}
-              autoPlay
+              loop
               muted={trailerMuted}
               playsInline
-              preload="auto"
+              preload={trailerDeferred ? 'none' : 'auto'}
+              onCanPlay={() => setTrailerLoading(false)}
+              onWaiting={() => setTrailerLoading(true)}
               onPlaying={() => {
+                setTrailerLoading(false);
+                setTrailerFailed(false);
                 setTrailerPlaying(true);
                 setTrailerPaused(false);
-                setTrailerEnded(false);
               }}
-              onEnded={() => {
-                setTrailerEnded(true);
-                setTrailerPlaying(false);
+              onPause={() => {
+                setTrailerLoading(false);
                 setTrailerPaused(true);
               }}
               onError={() => {
-                setTrailerDisabled(true);
+                setTrailerLoading(false);
                 setTrailerPlaying(false);
+                setTrailerPaused(true);
+                setTrailerFailed(true);
               }}
               className="pointer-events-none absolute inset-0 h-full w-full scale-[1.08] object-cover object-center"
             />
@@ -1359,10 +1487,46 @@ export function MovieDetailModal({
             <span>返回</span>
           </button>
 
-          {/* 右上角控制组：预告片静音/暂停 + 分享/独立页/关闭 */}
+          {/* 右上角控制组：预告片播放/暂停 + 静音（解析到预告片即显示） + 分享/独立页/关闭 */}
           <div className="absolute right-4 top-4 z-10 flex items-center gap-2">
-            {showHeroVideo && (trailerPlaying || trailerEnded || trailerPaused) && (
+            {showHeroVideo && (
               <>
+                <button
+                  type="button"
+                  onClick={toggleTrailerPlayPause}
+                  aria-label={
+                    trailerLoading
+                      ? '预告片加载中'
+                      : trailerFailed
+                        ? '重试播放预告片'
+                        : trailerPaused
+                          ? '播放预告片'
+                          : '暂停预告片'
+                  }
+                  title={
+                    trailerLoading
+                      ? '预告片加载中…'
+                      : trailerFailed
+                        ? '重试预告片'
+                        : trailerPaused
+                          ? '播放预告片'
+                          : '暂停预告片'
+                  }
+                  className="glass inline-flex h-9 w-9 items-center justify-center rounded-full text-white/90 backdrop-blur-md transition hover:bg-white/20"
+                >
+                  {trailerLoading ? (
+                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                  ) : trailerPaused || trailerFailed ? (
+                    <svg className="h-4 w-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M8 5v14l11-7z" />
+                    </svg>
+                  ) : (
+                    <svg className="h-4 w-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                      <rect x="6" y="5" width="4" height="14" rx="1" />
+                      <rect x="14" y="5" width="4" height="14" rx="1" />
+                    </svg>
+                  )}
+                </button>
                 <button
                   type="button"
                   onClick={toggleTrailerMute}
@@ -1377,28 +1541,6 @@ export function MovieDetailModal({
                   ) : (
                     <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 010 7M18.8 5.2a9 9 0 010 13.6" />
-                    </svg>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={toggleTrailerPlayPause}
-                  aria-label={trailerEnded ? '重播预告片' : trailerPaused ? '继续播放预告片' : '暂停预告片'}
-                  title={trailerEnded ? '重播预告片' : trailerPaused ? '继续播放' : '暂停'}
-                  className="glass inline-flex h-9 w-9 items-center justify-center rounded-full text-white/90 backdrop-blur-md transition hover:bg-white/20"
-                >
-                  {trailerEnded ? (
-                    <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h5M5.6 15a7 7 0 101.4-7.8L4 9" />
-                    </svg>
-                  ) : trailerPaused ? (
-                    <svg className="h-4 w-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M8 5v14l11-7z" />
-                    </svg>
-                  ) : (
-                    <svg className="h-4 w-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
-                      <rect x="6" y="5" width="4" height="14" rx="1" />
-                      <rect x="14" y="5" width="4" height="14" rx="1" />
                     </svg>
                   )}
                 </button>
@@ -1451,6 +1593,12 @@ export function MovieDetailModal({
               initialLogo={details?.logo || movie.logo}
               size="detail"
             />
+            {episodeProgressText && (
+              <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-white/14 bg-black/40 px-2.5 py-0.5 font-mono text-[11px] text-[#f3efe6]/88 backdrop-blur-sm">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#E8A856]" aria-hidden="true" />
+                <span>{episodeProgressText}</span>
+              </p>
+            )}
             {details?.tagline && (
               <p className="mt-1.5 text-xs italic text-white/75 lg:text-sm">{details.tagline}</p>
             )}
@@ -1497,6 +1645,16 @@ export function MovieDetailModal({
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-[#6fcf97]/25 bg-[#6fcf97]/10 px-3 py-1.5 font-mono text-[11px] text-[#6fcf97]">
                   <span>{resolutionLabel(activeHit.probe.resolutionHeight) || '直链可用'}</span>
                   <span className="opacity-75">· {activeHit.probe.latencyMs}ms</span>
+                </span>
+              )}
+
+              {finishEtaLabel && (
+                <span className="inline-flex items-center gap-1 font-mono text-[11px] text-white/65">
+                  <svg className="h-3.5 w-3.5 text-white/50" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" />
+                    <path strokeLinecap="round" d="M12 7v5l3 2" />
+                  </svg>
+                  <span>{finishEtaLabel}</span>
                 </span>
               )}
             </div>

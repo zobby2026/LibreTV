@@ -33,35 +33,44 @@ export function RatingSiteIcon({
   switch (site) {
     case 'douban':
       return (
-        <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <rect x="3" y="3" width="18" height="2.4" rx="1" />
-          <rect x="5" y="7.4" width="14" height="7.6" rx="1.6" fill="none" stroke="currentColor" strokeWidth="2" />
-          <path d="M7.6 15.6l1.3 3.2M16.4 15.6l-1.3 3.2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-          <rect x="3" y="19" width="18" height="2.4" rx="1" />
+        <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <rect x="0.5" y="0.5" width="19" height="19" rx="4.5" fill="#00B51D" />
+          <text
+            x="10"
+            y="14.2"
+            textAnchor="middle"
+            fontSize="12"
+            fontWeight="700"
+            fontFamily="PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif"
+            fill="#FFFFFF"
+          >
+            豆
+          </text>
         </svg>
       );
     case 'bangumi':
       return (
-        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-          <rect x="3.5" y="6.5" width="17" height="13" rx="3" />
-          <path strokeLinecap="round" strokeLinejoin="round" d="M8.5 3.5l3.5 3 3.5-3" />
-          <circle cx="9.2" cy="13" r="1.2" fill="currentColor" stroke="none" />
-          <circle cx="14.8" cy="13" r="1.2" fill="currentColor" stroke="none" />
+        <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <rect x="0.5" y="0.5" width="19" height="19" rx="4.5" fill="#F09199" />
+          <rect x="3.5" y="6.2" width="13" height="9.4" rx="2.4" fill="#FFFFFF" />
+          <path d="M7.2 4.2l2.8 2.2 2.8-2.2" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+          <circle cx="7.7" cy="10.9" r="1.15" fill="#F09199" />
+          <circle cx="12.3" cy="10.9" r="1.15" fill="#F09199" />
         </svg>
       );
     case 'imdb':
       return (
-        <svg className={className} viewBox="0 0 28 16" fill="none" aria-hidden="true">
-          <rect x="0.5" y="0.5" width="27" height="15" rx="3" fill="currentColor" />
+        <svg className={className} viewBox="0 0 32 18" fill="none" aria-hidden="true">
+          <rect x="0.5" y="0.5" width="31" height="17" rx="3.2" fill="#F5C518" />
           <text
-            x="14"
-            y="11.6"
+            x="16"
+            y="12.9"
             textAnchor="middle"
-            fontSize="8.8"
-            fontWeight="800"
-            fontFamily="ui-sans-serif, system-ui, sans-serif"
-            fill="#0b0c10"
-            letterSpacing="-0.3"
+            fontSize="10"
+            fontWeight="900"
+            fontFamily="ui-sans-serif, system-ui, -apple-system, sans-serif"
+            fill="#0B0C10"
+            letterSpacing="-0.4"
           >
             IMDb
           </text>
@@ -69,76 +78,99 @@ export function RatingSiteIcon({
       );
     case 'trakt':
       return (
-        <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <circle cx="12" cy="12" r="9.5" stroke="currentColor" strokeWidth="2" />
-          <path stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" d="M7.5 12.2l2.9 2.9 6.2-6.2" />
+        <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <circle cx="10" cy="10" r="9.5" fill="#ED1C24" />
+          <path d="M5.8 10.3l2.7 2.8 5.7-6" stroke="#FFFFFF" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       );
     case 'rt-fresh':
       return (
-        <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <circle cx="12" cy="13.5" r="7.5" />
+        <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <circle cx="10" cy="11.4" r="6.8" fill="#FA320A" />
           <path
-            d="M12 6.8c-1.8-2.2-4.2-2.6-5.2-1.8 1.5.5 2.7 1.5 3.4 2.7M12 6.8c1.8-2.2 4.2-2.6 5.2-1.8-1.5.5-2.7 1.5-3.4 2.7M12 6.8V3.2"
-            fill="none"
-            stroke="#6fcf97"
+            d="M10 4.9c-1.5-1.8-3.4-2.1-4.3-1.4 1.2.4 2.2 1.2 2.9 2.2M10 4.9c1.5-1.8 3.4-2.1 4.3-1.4-1.2.4-2.2 1.2-2.9 2.2M10 4.9V2"
+            stroke="#32C852"
             strokeWidth="1.9"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
+          <ellipse cx="7.6" cy="9.4" rx="1.6" ry="0.9" transform="rotate(-25 7.6 9.4)" fill="#FFFFFF" fillOpacity="0.45" />
         </svg>
       );
     case 'rt-rotten':
       return (
-        <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d="M12 4.5l2.2 3.4 4-1-1 3.9 3.3 2.3-3.4 2 1 3.9-4-.9-2.1 3.4-2.1-3.4-4 .9 1-3.9-3.4-2 3.3-2.3-1-3.9 4 1z" />
+        <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path
+            d="M10 2.8l1.9 3 3.5-.9-.9 3.4 2.8 2-2.9 1.7.9 3.4-3.4-.8L10 17.5l-1.9-2.9-3.4.8.9-3.4-2.9-1.7 2.8-2-.9-3.4 3.5.9z"
+            fill="#69B52C"
+          />
         </svg>
       );
     case 'rt-audience-up':
       return (
-        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-          <circle cx="9.2" cy="6.8" r="2" fill="currentColor" stroke="none" />
-          <circle cx="12" cy="5.5" r="2.2" fill="currentColor" stroke="none" />
-          <circle cx="14.8" cy="6.8" r="2" fill="currentColor" stroke="none" />
-          <path strokeLinejoin="round" d="M6.2 9.5h11.6l-1.5 11H7.7l-1.5-11z" />
-          <path strokeLinecap="round" d="M10.2 9.5l.6 11M13.8 9.5l-.6 11" />
+        <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <circle cx="7.4" cy="5.6" r="1.8" fill="#FFD166" />
+          <circle cx="10" cy="4.4" r="2" fill="#FFE08A" />
+          <circle cx="12.6" cy="5.6" r="1.8" fill="#FFD166" />
+          <path d="M5 7.6h10l-1.3 10.2H6.3L5 7.6z" fill="#E63946" />
+          <path d="M8.3 7.6l.5 10.2M11.7 7.6l-.5 10.2" stroke="#FFFFFF" strokeWidth="1.5" />
         </svg>
       );
     case 'rt-audience-spilled':
       return (
-        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-          <path strokeLinejoin="round" d="M5 10.5l9.5-3.5 3.8 10.2L8.8 20.7 5 10.5z" />
-          <circle cx="19" cy="18.8" r="1.4" fill="currentColor" stroke="none" />
-          <circle cx="21" cy="15.4" r="1.1" fill="currentColor" stroke="none" />
+        <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M4.2 9.2l8-3 3.2 8.6-5.9 2.2-5.3-7.8z" fill="#8D99AE" />
+          <circle cx="15.8" cy="15.6" r="1.3" fill="#CBD5E1" />
+          <circle cx="17.6" cy="12.6" r="1" fill="#CBD5E1" />
         </svg>
       );
     case 'tmdb':
       return (
-        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-          <rect x="2.5" y="5" width="19" height="14" rx="3" />
-          <path strokeLinecap="round" d="M6.8 10.2h3.4M8.5 10.2v4.6" />
-          <rect x="13" y="10.2" width="4.4" height="4.6" rx="1.8" fill="currentColor" stroke="none" />
+        <svg className={className} viewBox="0 0 38 18" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="tmdb-grad" x1="0" y1="0" x2="38" y2="18" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#90CEA1" />
+              <stop offset="100%" stopColor="#01B4E4" />
+            </linearGradient>
+          </defs>
+          <rect x="0.5" y="0.5" width="37" height="17" rx="8.5" fill="url(#tmdb-grad)" />
+          <text
+            x="19"
+            y="12.6"
+            textAnchor="middle"
+            fontSize="8.8"
+            fontWeight="800"
+            fontFamily="ui-sans-serif, system-ui, -apple-system, sans-serif"
+            fill="#0D253F"
+            letterSpacing="0.2"
+          >
+            TMDB
+          </text>
         </svg>
       );
     case 'metascore':
       return (
-        <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <circle cx="12" cy="12" r="9.5" stroke="currentColor" strokeWidth="2" />
-          <path
-            d="M8.5 15.8l1.6-7.6L12 12l3.8-2.6"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
+        <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <rect x="0.5" y="0.5" width="19" height="19" rx="3.5" fill="#FFCC34" />
+          <text
+            x="10"
+            y="14.4"
+            textAnchor="middle"
+            fontSize="12.2"
+            fontWeight="900"
+            fontFamily="ui-sans-serif, system-ui, -apple-system, sans-serif"
+            fill="#141414"
+          >
+            M
+          </text>
         </svg>
       );
     case 'letterboxd':
       return (
-        <svg className={className} viewBox="0 0 26 14" fill="none" aria-hidden="true">
-          <circle cx="5.5" cy="7" r="4.5" fill="#ff8000" fillOpacity="0.92" />
-          <circle cx="13" cy="7" r="4.5" fill="#00e054" fillOpacity="0.88" />
-          <circle cx="20.5" cy="7" r="4.5" fill="#40bcf4" fillOpacity="0.92" />
+        <svg className={className} viewBox="0 0 28 14" fill="none" aria-hidden="true">
+          <circle cx="6.2" cy="7" r="5" fill="#FF8000" />
+          <circle cx="14" cy="7" r="5" fill="#00E054" />
+          <circle cx="21.8" cy="7" r="5" fill="#40BCF4" />
         </svg>
       );
   }
@@ -301,17 +333,17 @@ export function RatingBadgeRow({
     <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5">
       {items.map((b) => {
         const iconSize =
-          b.site === 'imdb'
+          b.site === 'imdb' || b.site === 'tmdb'
             ? compact
               ? 'h-3 w-auto'
-              : 'h-3.5 w-auto'
+              : 'h-4 w-auto'
             : b.site === 'letterboxd'
               ? compact
                 ? 'h-2.5 w-auto'
                 : 'h-3 w-auto'
               : compact
                 ? 'h-3 w-3'
-                : 'h-3.5 w-3.5';
+                : 'h-4 w-4';
 
         return (
           <span
