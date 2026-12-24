@@ -43,6 +43,7 @@ export interface MatchAssessment {
   label: string;
   yearMismatch: boolean;
   seasonMismatch: boolean;
+  sequelMismatch?: boolean;
   isVarietyMismatch: boolean;
   baseTitleScore: number;
 }
@@ -103,6 +104,17 @@ export function extractSeasonNumber(title: string): number {
   const cjkNum = /[\u4e00-\u9fa5]([12]\d|[2-9])$/u.exec(withoutYear);
   if (cjkNum) return Number(cjkNum[1]);
 
+  return -1;
+}
+
+/** 提取电影续集编号（兼容「复仇者联盟5」「复仇者联盟5：毁灭之日」「沙丘2」「速度与激情9」） */
+export function extractSequelNumber(title: string): number {
+  const head = (title || '').trim().split(/[:：\-—–]/)[0]?.trim() || '';
+  if (!head) return -1;
+  const direct = extractSeasonNumber(head);
+  if (direct >= 2) return direct;
+  const latinEnd = /[a-z]\s*([12]\d|[2-9])$/i.exec(head);
+  if (latinEnd) return Number(latinEnd[1]);
   return -1;
 }
 
@@ -266,7 +278,21 @@ export function assessSourceMatch(
 
   let score = base + baseTitleScore;
   let seasonMismatch = false;
+  let sequelMismatch = false;
   let isVarietyMismatch = false;
+
+  // 电影续集数字硬校验：避免「复仇者联盟5」被剥掉数字后误配「*新复仇者联盟（雷霆特攻队*）」或「复仇者联盟4」
+  if (target.mediaType === 'movie') {
+    const targetSequel = extractSequelNumber(target.title);
+    if (targetSequel >= 2) {
+      const candHasSameSequel = candidateTitles.some(
+        (c) => extractSequelNumber(c.text) === targetSequel
+      );
+      if (!candHasSameSequel) {
+        sequelMismatch = true;
+      }
+    }
+  }
 
   const firstSeasonYear = target.year || 0;
   const targetYear = target.mediaType === 'tv' && seasonAirYear > 0 ? seasonAirYear : firstSeasonYear;
@@ -454,8 +480,8 @@ export function assessSourceMatch(
     score = 35;
   }
 
-  // 硬封顶：季号不匹配、综艺误匹配、年份严重不符（且无演职员命中）一律禁止自动绑定或跨源偷跳
-  if (isVarietyMismatch && score > 25) {
+  // 硬封顶：续集编号不符、综艺误匹配、季号不匹配、年份严重不符一律禁止自动绑定或跨源偷跳
+  if ((sequelMismatch || isVarietyMismatch) && score > 25) {
     score = 25;
   } else if ((seasonMismatch || yearMismatch) && score >= 50) {
     score = yearMismatch ? 38 : 42;
@@ -475,6 +501,7 @@ export function assessSourceMatch(
     label,
     yearMismatch,
     seasonMismatch,
+    sequelMismatch,
     isVarietyMismatch,
     baseTitleScore,
   };

@@ -551,7 +551,14 @@ export function PlayerShell({
         case 'switch-source': {
           // 覆盖播放开始后的场景：起播失败走 setError 遮罩；
           // 播放中失败走回调弹换源面板（父级未提供回调时同样 setError）
-          const message = `${describeHlsError(data.type, data.details)}：${decision.reason}`;
+          const httpCode = data.response?.code;
+          const extra =
+            httpCode === 401
+              ? '（代理需要登录后重试）'
+              : httpCode === 403
+                ? '（当前网络地区受限或源站防盗链，请尝试国内直连或换源）'
+                : '';
+          const message = `${describeHlsError(data.type, data.details)}：${decision.reason}${extra}`;
           if (playbackStartedRef.current) {
             showHint(message);
             propsRef.current.onRequestSwitchSource?.(decision.reason);

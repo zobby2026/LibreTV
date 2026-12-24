@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/client-api';
 import type { SiliconSourceHit } from '@/app/api/silicon/search/route';
-import { normalizeTitleForMatch } from '@/lib/source-matcher';
+import { assessSourceMatch, normalizeTitleForMatch } from '@/lib/source-matcher';
 import type { SourceConfig, SearchResultItem } from '@/lib/types';
 import { buildWatchUrl, cn } from '@/lib/utils';
 import { useAppStore, resolveSource } from '@/lib/store';
@@ -38,48 +38,42 @@ const candidateKey = (c: Candidate) => `${c.source.key}_${c.result.vodId}`;
 const isCurrentCandidate = (c: Candidate, sourceKey: string, vodId: string) =>
   c.source.key === sourceKey && String(c.result.vodId) === String(vodId);
 
-const PURE_CJK_RE = /^[\u4e00-\u9fa5]+$/u;
-
-function isOneCharInsertionSubsequence(a: string, b: string): boolean {
-  if (!PURE_CJK_RE.test(a) || !PURE_CJK_RE.test(b)) return false;
-  if (a.length < 4 || b.length < 4 || Math.abs(a.length - b.length) !== 1) return false;
-  const [shortStr, longStr] = a.length < b.length ? [a, b] : [b, a];
-  let i = 0;
-  let j = 0;
-  while (i < shortStr.length && j < longStr.length) {
-    if (shortStr[i] === longStr[j]) i += 1;
-    j += 1;
+/** 与详情页完全统一使用 assessSourceMatch 打分（严禁续集数字不符/副标题宽松包含误换） */
+function switchMatchScore(
+  targetTitle: string,
+  candidate: {
+    sourceKey: string;
+    sourceName: string;
+    vodId: string;
+    title: string;
+    subTitle?: string;
+    typeName?: string;
+    year?: string;
+    episodeCount?: number;
+    hasDirectRoute?: boolean;
   }
-  return i === shortStr.length;
-}
-
-/** 与详情页 SourceMatcher 一致的标题匹配打分（>=1 才作为换源候选） */
-function titleMatchScore(targetRaw: string, candidateRaw: string): number {
-  const tTrim = targetRaw.trim();
-  const cTrim = candidateRaw.trim();
-  if (!tTrim || !cTrim) return 0;
-  if (cTrim.toLowerCase() === tTrim.toLowerCase()) return 100;
-
-  const tNorm = normalizeTitleForMatch(tTrim);
-  const cNorm = normalizeTitleForMatch(cTrim);
-  if (!tNorm || !cNorm) return 0;
-  if (cNorm === tNorm) return 90;
-  if (isOneCharInsertionSubsequence(tNorm, cNorm)) return 75;
-
-  const minLen = Math.min(tNorm.length, cNorm.length);
-  const maxLen = Math.max(tNorm.length, cNorm.length);
-  const ratio = maxLen > 0 ? minLen / maxLen : 0;
-
-  if (tNorm.length <= 3) {
-    if ((cNorm.startsWith(tNorm) || tNorm.startsWith(cNorm)) && minLen >= 2 && ratio >= 0.6) {
-      return 60;
-    }
+): number {
+  const inferredType: 'movie' | 'tv' =
+    (candidate.episodeCount ?? 0) >= 4 ||
+    /剧|番|动漫|综艺|真人秀|脱口秀/.test(candidate.typeName || '')
+      ? 'tv'
+      : 'movie';
+  const assessment = assessSourceMatch(
+    {
+      title: targetTitle.trim(),
+      mediaType: inferredType,
+    },
+    candidate
+  );
+  if (
+    assessment.sequelMismatch ||
+    assessment.seasonMismatch ||
+    assessment.isVarietyMismatch ||
+    assessment.score < 50
+  ) {
     return 0;
   }
-  if ((cNorm.includes(tNorm) || tNorm.includes(cNorm)) && minLen >= 2 && ratio >= 0.5) {
-    return 70;
-  }
-  return 0;
+  return assessment.score;
 }
 
 export function SwitchSourceModal({
@@ -171,12 +165,17 @@ export function SwitchSourceModal({
         const bestBySource = new Map<string, { hit: SiliconSourceHit; score: number }>();
 
         for (const h of rawHits) {
-          let score = titleMatchScore(title, h.title);
-          if (score === 0 && h.subTitle) {
-            for (const sub of h.subTitle.split(/[,，/、;|]+/)) {
-              score = Math.max(score, titleMatchScore(title, sub));
-            }
-          }
+          const score = switchMatchScore(title, {
+            sourceKey: h.sourceKey,
+            sourceName: h.sourceName,
+            vodId: h.vodId,
+            title: h.title,
+            subTitle: h.subTitle,
+            typeName: h.typeName,
+            year: h.year,
+            episodeCount: h.episodeCount,
+            hasDirectRoute: h.hasDirectRoute,
+          });
           if (score === 0) continue;
           const bonus = (h.hasDirectRoute ? 10 : 0) + (h.episodeCount > 0 ? 5 : 0);
           const total = score + bonus;
@@ -229,7 +228,17 @@ export function SwitchSourceModal({
               for (const s of extraSources) {
                 const hits = list.filter((r) => r.sourceKey === s.key);
                 const best = hits
-                  .map((r) => ({ r, score: titleMatchScore(title, r.name || '') }))
+                  .map((r) => ({
+                    r,
+                    score: switchMatchScore(title, {
+                      sourceKey: r.sourceKey,
+                      sourceName: r.sourceName,
+                      vodId: r.vodId,
+                      title: r.name || '',
+                      typeName: r.typeName,
+                      year: r.year,
+                    }),
+                  }))
                   .filter((x) => x.score > 0)
                   .sort((a, b) => b.score - a.score)[0];
                 if (!best) continue;

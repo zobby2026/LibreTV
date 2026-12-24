@@ -90,4 +90,59 @@ describe('assessSourceMatch (aligned with YingxiaHarmony SourceMatcher.ets)', ()
     );
     expect(res.score).toBeGreaterThanOrEqual(70);
   });
+
+  it('电影续集编号硬校验：复仇者联盟5 严禁误配 雷霆特攻队*（*新复仇者联盟）', () => {
+    const res = assessSourceMatch(
+      { title: '复仇者联盟5', mediaType: 'movie', year: 2026 },
+      {
+        sourceKey: 'lz',
+        sourceName: '量子资源',
+        vodId: '101',
+        title: '雷霆特攻队*',
+        subTitle: '雷霆特攻队 / 雷霆特工队 / *新复仇者联盟',
+        typeName: '动作片',
+        year: '2025',
+        episodeCount: 1,
+      }
+    );
+    expect(res.sequelMismatch).toBe(true);
+    expect(res.score).toBeLessThanOrEqual(25);
+    expect(res.tier).toBe('reject');
+  });
+
+  it('电影续集编号硬校验：复仇者联盟5 严禁误配 复仇者联盟4：终局之战', () => {
+    const res = assessSourceMatch(
+      { title: '复仇者联盟5', mediaType: 'movie', year: 2026 },
+      {
+        sourceKey: 'lz',
+        sourceName: '量子资源',
+        vodId: '102',
+        title: '复仇者联盟4：终局之战',
+        typeName: '动作片',
+        year: '2019',
+        episodeCount: 2,
+      }
+    );
+    expect(res.sequelMismatch).toBe(true);
+    expect(res.score).toBeLessThanOrEqual(25);
+    expect(res.tier).toBe('reject');
+  });
+
+  it('电影续集编号匹配：复仇者联盟5 正常命中 复仇者联盟5：毁灭之日', () => {
+    const res = assessSourceMatch(
+      { title: '复仇者联盟5', mediaType: 'movie', year: 2026 },
+      {
+        sourceKey: 'ff',
+        sourceName: '非凡资源',
+        vodId: '103',
+        title: '复仇者联盟5：毁灭之日',
+        typeName: '动作片',
+        year: '2026',
+        episodeCount: 1,
+      }
+    );
+    expect(res.sequelMismatch).toBe(false);
+    expect(res.score).toBeGreaterThanOrEqual(70);
+    expect(res.tier).toBe('high');
+  });
 });
