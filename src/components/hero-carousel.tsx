@@ -170,15 +170,7 @@ export function HeroCarousel({
                 </>
               ) : null}
 
-              {/* 严格复刻 YingxiaHarmony DiscoverTab.ets 4 段线性渐变，100% 实色收口到同一纯色背景 */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 transition-[background] duration-500 ease-out"
-                style={{
-                  background: `linear-gradient(to bottom, rgba(0,0,0,0.34) 0%, rgba(0,0,0,0) 28%, rgba(${heroBgRgb}, 0.45) 62%, ${heroBgColor} 100%)`,
-                }}
-              />
-              {/* 左侧轻暗角增强桌面端文字可读性（底部同步过渡到透明避免接缝） */}
+              {/* 左侧轻暗角增强桌面端文字可读性（置于 4 段底色渐变之下，保证底边 100% 实色无缝） */}
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0 hidden lg:block"
@@ -186,6 +178,14 @@ export function HeroCarousel({
                   background: heroIsDark
                     ? 'linear-gradient(to right, rgba(0,0,0,0.52) 0%, rgba(0,0,0,0.22) 42%, rgba(0,0,0,0) 76%)'
                     : 'linear-gradient(to right, rgba(255,255,255,0.42) 0%, rgba(255,255,255,0.14) 42%, rgba(255,255,255,0) 76%)',
+                }}
+              />
+              {/* 严格复刻 YingxiaHarmony DiscoverTab.ets 4 段线性渐变，置于最上层实色收口到同一纯色背景 */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 transition-[background] duration-500 ease-out"
+                style={{
+                  background: `linear-gradient(to bottom, rgba(0,0,0,0.34) 0%, rgba(0,0,0,0) 28%, rgba(${heroBgRgb}, 0.45) 62%, ${heroBgColor} 98%, ${heroBgColor} 100%)`,
                 }}
               />
 
