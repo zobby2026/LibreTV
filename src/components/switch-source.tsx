@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/client-api';
+import type { SiliconSourceHit } from '@/app/api/silicon/search/route';
+import { normalizeTitleForMatch } from '@/lib/source-matcher';
 import type { SourceConfig, SearchResultItem } from '@/lib/types';
 import { buildWatchUrl, cn } from '@/lib/utils';
 import { useAppStore, resolveSource } from '@/lib/store';
@@ -35,6 +37,50 @@ const candidateKey = (c: Candidate) => `${c.source.key}_${c.result.vodId}`;
 
 const isCurrentCandidate = (c: Candidate, sourceKey: string, vodId: string) =>
   c.source.key === sourceKey && String(c.result.vodId) === String(vodId);
+
+const PURE_CJK_RE = /^[\u4e00-\u9fa5]+$/u;
+
+function isOneCharInsertionSubsequence(a: string, b: string): boolean {
+  if (!PURE_CJK_RE.test(a) || !PURE_CJK_RE.test(b)) return false;
+  if (a.length < 4 || b.length < 4 || Math.abs(a.length - b.length) !== 1) return false;
+  const [shortStr, longStr] = a.length < b.length ? [a, b] : [b, a];
+  let i = 0;
+  let j = 0;
+  while (i < shortStr.length && j < longStr.length) {
+    if (shortStr[i] === longStr[j]) i += 1;
+    j += 1;
+  }
+  return i === shortStr.length;
+}
+
+/** 与详情页 SourceMatcher 一致的标题匹配打分（>=1 才作为换源候选） */
+function titleMatchScore(targetRaw: string, candidateRaw: string): number {
+  const tTrim = targetRaw.trim();
+  const cTrim = candidateRaw.trim();
+  if (!tTrim || !cTrim) return 0;
+  if (cTrim.toLowerCase() === tTrim.toLowerCase()) return 100;
+
+  const tNorm = normalizeTitleForMatch(tTrim);
+  const cNorm = normalizeTitleForMatch(cTrim);
+  if (!tNorm || !cNorm) return 0;
+  if (cNorm === tNorm) return 90;
+  if (isOneCharInsertionSubsequence(tNorm, cNorm)) return 75;
+
+  const minLen = Math.min(tNorm.length, cNorm.length);
+  const maxLen = Math.max(tNorm.length, cNorm.length);
+  const ratio = maxLen > 0 ? minLen / maxLen : 0;
+
+  if (tNorm.length <= 3) {
+    if ((cNorm.startsWith(tNorm) || tNorm.startsWith(cNorm)) && minLen >= 2 && ratio >= 0.6) {
+      return 60;
+    }
+    return 0;
+  }
+  if ((cNorm.includes(tNorm) || tNorm.includes(cNorm)) && minLen >= 2 && ratio >= 0.5) {
+    return 70;
+  }
+  return 0;
+}
 
 export function SwitchSourceModal({
   currentTitle,
@@ -105,42 +151,124 @@ export function SwitchSourceModal({
     let cancelled = false;
 
     (async () => {
-      // 1) 并行搜索所有选中源
+      // 1) 与详情页统一走 /api/silicon/search（聚合服务端全部源 + 共享源），
+      // 避免未登录或 store.selectedKeys 缺失导致换源搜空；同时兼容用户本地私有源。
       setPhase('searching');
       try {
-        const { list } = await api.search(currentTitle, sources, store.yellowFilter, { signal: controller.signal });
+        const title = currentTitle.trim();
+        const searchTerm = normalizeTitleForMatch(title) ? title : currentTitle;
+        const matched: Candidate[] = [];
+        const seen = new Set<string>();
+
+        const siliconRes = await fetch(`/api/silicon/search?wd=${encodeURIComponent(searchTerm)}`, {
+          signal: controller.signal,
+        })
+          .then((r) => (r.ok ? (r.json() as Promise<{ rawHits?: SiliconSourceHit[] }>) : null))
+          .catch(() => null);
         if (cancelled) return;
 
-        // 匹配口径：优先完全同名，其次名称以标题开头（兼容「小偷 HD」「小偷[电影解说]」这类修饰名）。
-        // 都没有则不展示该源——不再兜底取搜索第一条，避免把搜到的其他影片（如搜「小偷」
-        // 命中的《宝贝 小偷与大盗》）误当成换源目标。
-        const title = currentTitle.trim();
-        const matched: Candidate[] = [];
-        for (const s of sources) {
-          const hits = list.filter((r) => r.sourceKey === s.key);
-          const exact =
-            hits.find((r) => (r.name || '').trim() === title) ??
-            hits.find((r) => (r.name || '').trim().startsWith(title));
-          if (exact) matched.push({ source: s, result: exact });
+        const rawHits = Array.isArray(siliconRes?.rawHits) ? siliconRes!.rawHits : [];
+        const bestBySource = new Map<string, { hit: SiliconSourceHit; score: number }>();
+
+        for (const h of rawHits) {
+          let score = titleMatchScore(title, h.title);
+          if (score === 0 && h.subTitle) {
+            for (const sub of h.subTitle.split(/[,，/、;|]+/)) {
+              score = Math.max(score, titleMatchScore(title, sub));
+            }
+          }
+          if (score === 0) continue;
+          const bonus = (h.hasDirectRoute ? 10 : 0) + (h.episodeCount > 0 ? 5 : 0);
+          const total = score + bonus;
+          const prev = bestBySource.get(h.sourceKey);
+          if (!prev || total > prev.score) {
+            bestBySource.set(h.sourceKey, { hit: h, score: total });
+          }
         }
 
-        // 2) 并发测速（详情接口耗时）并获取集数
+        for (const { hit } of bestBySource.values()) {
+          const src: SourceConfig = {
+            key: hit.sourceKey,
+            name: hit.sourceName,
+            url: hit.sourceUrl,
+          };
+          const item: SearchResultItem = {
+            sourceKey: hit.sourceKey,
+            sourceName: hit.sourceName,
+            vodId: hit.vodId,
+            name: hit.title,
+            pic: hit.poster || undefined,
+            typeName: hit.typeName || undefined,
+            year: hit.year || undefined,
+            area: hit.area || undefined,
+            remarks: hit.remarks || undefined,
+            sourceUrl: hit.sourceUrl,
+          };
+          const epCount = hit.routes?.[0]?.episodes?.length || hit.episodeCount || 0;
+          const key = `${src.key}_${item.vodId}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          matched.push({
+            source: src,
+            result: item,
+            ok: hit.hasDirectRoute && epCount > 0,
+            ms: hit.emaLatencyMs && hit.emaLatencyMs > 0 ? Math.round(hit.emaLatencyMs) : undefined,
+            episodes: epCount,
+          });
+        }
+
+        // 若本地 selectedKeys 还有服务端未覆盖到的私有源，补搜一次合并
+        const serverSourceKeys = new Set(matched.map((m) => m.source.key));
+        const extraSources = sources.filter((s) => !serverSourceKeys.has(s.key));
+        if (extraSources.length > 0) {
+          try {
+            const { list } = await api.search(title, extraSources, store.yellowFilter, {
+              signal: controller.signal,
+            });
+            if (!cancelled) {
+              for (const s of extraSources) {
+                const hits = list.filter((r) => r.sourceKey === s.key);
+                const best = hits
+                  .map((r) => ({ r, score: titleMatchScore(title, r.name || '') }))
+                  .filter((x) => x.score > 0)
+                  .sort((a, b) => b.score - a.score)[0];
+                if (!best) continue;
+                const key = `${s.key}_${best.r.vodId}`;
+                if (seen.has(key)) continue;
+                seen.add(key);
+                matched.push({ source: s, result: best.r });
+              }
+            }
+          } catch {
+            /* 补充私有源失败不影响主列表 */
+          }
+        }
+        if (cancelled) return;
+
+        // 2) 对尚无集数或无延迟数据的候选并发测速（详情接口耗时）
         setPhase('testing');
+        const needTest = matched.filter((c) => !c.episodes || c.ms === undefined);
         await Promise.all(
-          matched.map(async (c) => {
+          needTest.map(async (c) => {
             const r = await api.detailSpeed(c.result.vodId, c.source, controller.signal);
             if (cancelled) return;
-            c.ok = r.ok;
-            c.ms = r.ms;
-            c.episodes = r.detail?.episodes.length ?? 0;
-            c.error = r.ok ? undefined : r.error;
+            if (r.ok) {
+              c.ok = true;
+              c.ms = r.ms;
+              c.episodes = r.detail?.episodes.length ?? c.episodes ?? 0;
+              c.error = undefined;
+            } else if (!c.episodes) {
+              c.ok = false;
+              c.ms = r.ms;
+              c.episodes = 0;
+              c.error = r.error;
+            }
           })
         );
         if (cancelled) return;
         setCandidates(matched);
         setPhase('done');
       } catch (err) {
-        // 主动中止不算失败，不提示
         const aborted = err instanceof DOMException && err.name === 'AbortError';
         if (!cancelled && !aborted) {
           toast(err instanceof Error ? err.message : '换源搜索失败', 'error');
