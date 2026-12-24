@@ -570,7 +570,46 @@ body {
 .ticket-stub::before { left: -7px; }
 .ticket-stub::after { right: -7px; }
 
+@keyframes cuereel-halo-pulse {
+  0% { opacity: 0.22; transform: scale(0.88); }
+  45% { opacity: 0.92; transform: scale(1.16); }
+  100% { opacity: 0.56; transform: scale(1.04); }
+}
+.cuereel-halo {
+  animation: cuereel-halo-pulse 1.8s ease-in-out infinite alternate;
+}
+
+@keyframes cuereel-beam-sweep {
+  0% { opacity: 0; transform: translateY(-50%) scale(0.16, 0.65); }
+  36% { opacity: 0.95; transform: translateY(-50%) scale(1, 1); }
+  100% { opacity: 0.78; transform: translateY(-50%) scale(1.04, 1.02); }
+}
+.cuereel-beam {
+  animation: cuereel-beam-sweep 1.8s cubic-bezier(0.22, 1, 0.36, 1) infinite alternate;
+}
+
+@keyframes cuereel-icon-pop {
+  0% { transform: scale(1); }
+  22% { transform: scale(1.05); }
+  34%, 100% { transform: scale(1); }
+}
+.cuereel-icon {
+  animation: cuereel-icon-pop 1.8s ease-in-out infinite;
+}
+
+@keyframes cuereel-title-in {
+  0% { opacity: 0; transform: translateY(10px); }
+  100% { opacity: 0.96; transform: translateY(0); }
+}
+.cuereel-title {
+  animation: cuereel-title-in 320ms ease-out 100ms both;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .cuereel-halo,
+  .cuereel-beam,
+  .cuereel-icon,
+  .cuereel-title,
   .aur,
   .step-ring-active,
   .stage-envelope-flap,
