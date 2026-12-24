@@ -261,31 +261,40 @@ function StudioBadge({ studio }: { studio: SiliconStudio }) {
 
 function collectAliasSearchTerms(details: SiliconMovieDetails | null, primaryTitle: string): string[] {
   if (!details) return [];
-  const seen = new Set<string>([normalizeTitleForMatch(primaryTitle)]);
+  const triedLower = new Set<string>([primaryTitle.trim().toLowerCase()]);
+  const triedNorm = new Set<string>();
+  const primaryNorm = normalizeTitleForMatch(primaryTitle);
+  if (primaryNorm) triedNorm.add(primaryNorm);
   const out: string[] = [];
 
-  const pushUnique = (raw?: string) => {
+  const pushUnique = (raw?: string): boolean => {
     const s = (raw || '').trim();
-    if (!s || s.length < 2 || s.length > 40) return;
+    if (s.length < 2 || s.length > 40) return false;
+    const lower = s.toLowerCase();
     const norm = normalizeTitleForMatch(s);
-    if (!norm || seen.has(norm)) return;
-    seen.add(norm);
+    if (triedLower.has(lower) || (norm.length > 0 && triedNorm.has(norm))) return false;
+    triedLower.add(lower);
+    if (norm.length > 0) triedNorm.add(norm);
     out.push(s);
+    return true;
   };
 
   pushUnique(details.title);
   pushUnique(details.originalName);
 
-  const zhAliases: string[] = [];
-  const enAliases: string[] = [];
+  // 对齐 YingxiaHarmony DetailPage.ets：中文别名最多 3 个，拉丁别名仅取合规英文/数字标题且最多 1 个
+  let cjkAdded = 0;
+  let latinAdded = 0;
   for (const alias of details.otherNames || []) {
     const clean = alias.trim();
-    if (!clean || clean.length < 2 || clean.length > 40) continue;
-    if (/[\u4e00-\u9fa5]/.test(clean)) zhAliases.push(clean);
-    else if (/[a-z]/i.test(clean)) enAliases.push(clean);
+    if (clean.length < 2 || clean.length > 40) continue;
+    if (/[\u4e00-\u9fa5]/.test(clean)) {
+      if (cjkAdded < 3 && pushUnique(clean)) cjkAdded += 1;
+    } else if (/^[a-zA-Z0-9\s:'\-.,!&]+$/.test(clean) && /[a-zA-Z]{3,}/.test(clean)) {
+      if (latinAdded < 1 && pushUnique(clean)) latinAdded += 1;
+    }
+    if (cjkAdded >= 3 && latinAdded >= 1) break;
   }
-  for (const zh of zhAliases.slice(0, 3)) pushUnique(zh);
-  for (const en of enAliases.slice(0, 1)) pushUnique(en);
 
   return out;
 }
@@ -573,14 +582,14 @@ export function MovieDetailModal({
       await p1Task;
       if (cancelled || seq !== matchSeqRef.current) return;
 
-      // P2: 仍无 >=50 匹配且主标题为 >=4 字纯中文，2 字前缀兜底补搜
+      // P2: 对齐 YingxiaHarmony DetailPage.ets：兜底中文前缀收紧至 5 字以上取前 3 字，降低短词泛搜误拉老剧
       const normPrimary = normalizeTitleForMatch(primary);
       if (
         scoreMax(pool, enrichedTarget) < 50 &&
-        /^[\u4e00-\u9fa5]{4,}$/u.test(normPrimary)
+        /^[\u4e00-\u9fa5]{5,}$/u.test(normPrimary)
       ) {
         setMatchingPhase('p2');
-        const prefixHits = await fetchSiliconRawHits(normPrimary.slice(0, 2));
+        const prefixHits = await fetchSiliconRawHits(normPrimary.slice(0, 3));
         if (cancelled || seq !== matchSeqRef.current) return;
         pool = mergeHits(pool, prefixHits);
         setSiliconHits(pool);
@@ -1312,6 +1321,16 @@ export function MovieDetailModal({
                         <span className={`shrink-0 rounded border px-1 py-0.5 font-mono text-[9px] leading-none ${tierClass}`}>
                           {assessment.score}
                         </span>
+                        {assessment.seasonMismatch && (
+                          <span className="shrink-0 rounded border border-[#fa5252]/30 bg-[#fa5252]/10 px-1 py-0.5 text-[9px] leading-none text-[#fa8a8a]">
+                            季号不符
+                          </span>
+                        )}
+                        {!assessment.seasonMismatch && assessment.yearMismatch && (
+                          <span className="shrink-0 rounded border border-[#ffd27a]/30 bg-[#ffd27a]/10 px-1 py-0.5 text-[9px] leading-none text-[#ffd27a]">
+                            年份不符
+                          </span>
+                        )}
                       </span>
                       <span className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] text-white/45">
                         <span className="max-w-[140px] truncate">{hit.name}</span>

@@ -41,6 +41,7 @@ export interface MatchAssessment {
   score: number;
   tier: MatchTier;
   label: string;
+  yearMismatch: boolean;
   seasonMismatch: boolean;
   isVarietyMismatch: boolean;
   baseTitleScore: number;
@@ -348,6 +349,15 @@ export function assessSourceMatch(
     else score -= 20;
   }
 
+  // 对齐 YingxiaHarmony：剧集标题精准匹配时，只有电影或低匹配度脚本剧才判综艺误配
+  if (
+    cmsType === 'variety' &&
+    !targetIsVariety &&
+    (target.mediaType === 'movie' || (isExplicitScriptedShow(target) && baseTitleScore < 42))
+  ) {
+    isVarietyMismatch = true;
+  }
+
   if (candEps > 0) {
     if (target.mediaType === 'movie') {
       if (candEps <= 3) score += 12;
@@ -378,21 +388,8 @@ export function assessSourceMatch(
     }
   }
 
-  // (4) 年份匹配
-  if (targetYear > 0 && candYear > 0) {
-    const diff = Math.abs(candYear - targetYear);
-    if (diff === 0) score += 18;
-    else if (diff === 1) score += 10;
-    else if (target.mediaType === 'movie') {
-      score += diff === 2 ? -6 : -26;
-    } else if (!isMultiSeasonPack) {
-      if (preferredSeason >= 2 && seasonAirYear > 0) score -= 26;
-      else if (candYear > targetYear) score -= 20;
-      else score -= 18;
-    }
-  }
-
-  // (5) 演职员重合验证
+  // (4) 演职员重合验证（先于年份硬冲突判断，命中演职员可豁免年份严重不符）
+  let peopleScore = 0;
   const targetPeople = new Set(
     [...(target.castNames || []), ...(target.crewNames || [])]
       .map((n) => n.normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, ''))
@@ -404,8 +401,37 @@ export function assessSourceMatch(
       ...splitPeopleNames(candidate.director),
     ];
     const matched = new Set(candPeople.filter((p) => targetPeople.has(p))).size;
-    if (matched >= 2) score += 24;
-    else if (matched === 1) score += 16;
+    if (matched >= 2) peopleScore = 24;
+    else if (matched === 1) peopleScore = 16;
+  }
+  score += peopleScore;
+
+  // (5) 年份匹配（严格对齐 YingxiaHarmony SourceMatcher.ets）
+  let yearMismatch = false;
+  if (targetYear > 0 && candYear > 0) {
+    const diff = Math.abs(candYear - targetYear);
+    if (diff >= 2 && peopleScore === 0) {
+      const multiSeasonLater = target.mediaType === 'tv' && isMultiSeasonPack && candYear > targetYear;
+      if (!multiSeasonLater) {
+        yearMismatch = true;
+      }
+    }
+
+    if (diff === 0) score += 18;
+    else if (diff === 1) score += 10;
+    else if (target.mediaType === 'movie') {
+      score += diff === 2 ? -12 : -36;
+    } else if (isMultiSeasonPack && candYear > targetYear) {
+      // 多季合集包不扣分
+    } else if (peopleScore > 0) {
+      score -= 12;
+    } else if (preferredSeason >= 2 && seasonAirYear > 0) {
+      score -= 42;
+    } else if (candYear < targetYear) {
+      score -= 42;
+    } else {
+      score -= 38;
+    }
   }
 
   // (6) 元数据时长校验
@@ -423,14 +449,19 @@ export function assessSourceMatch(
   const hasPenalty = NON_FEATURE_RE.test(candMeta) && !NON_FEATURE_RE.test(target.title);
   if (hasPenalty) score -= 35;
 
-  // 兜底保护：主/别名精准命中且无非正片/综艺误配时，至少保留到待核对（35 分）
-  if (baseTitleScore >= 40 && !hasPenalty && !isVarietyMismatch && score < 35) {
+  // 兜底保护：仅当标题高度一致且无非正片/综艺/年份硬冲突时，保留到待核对（35 分）
+  if (baseTitleScore >= 40 && !hasPenalty && !isVarietyMismatch && !yearMismatch && score < 35) {
     score = 35;
   }
 
-  // 硬上限保护
-  if (isVarietyMismatch && score >= 50) score = 25;
-  else if (seasonMismatch && score >= 50) score = 42;
+  // 硬封顶：季号不匹配、综艺误匹配、年份严重不符（且无演职员命中）一律禁止自动绑定或跨源偷跳
+  if (isVarietyMismatch && score > 25) {
+    score = 25;
+  } else if ((seasonMismatch || yearMismatch) && score >= 50) {
+    score = yearMismatch ? 38 : 42;
+  } else if (baseTitleScore < 42 && yearMismatch && score > 35) {
+    score = 35;
+  }
 
   const finalScore = Math.max(0, Math.min(100, Math.round(score)));
   const tier: MatchTier =
@@ -442,6 +473,7 @@ export function assessSourceMatch(
     score: finalScore,
     tier,
     label,
+    yearMismatch,
     seasonMismatch,
     isVarietyMismatch,
     baseTitleScore,

@@ -504,10 +504,10 @@ export function CinemaHome({ initialTab = 'home' }: { initialTab?: 'home' | 'lib
                 setSearchOpen(false);
                 setTab('home');
               }}
-              className="flex shrink-0 items-center gap-2.5 text-left transition-opacity hover:opacity-90"
+              className="flex shrink-0 items-center gap-1 text-left transition-opacity hover:opacity-90"
             >
-              <BrandMark className="h-7 w-7 shrink-0 lg:h-8 lg:w-8" />
-              <BrandWordmark className="text-[16px] lg:text-[17px]" />
+              <BrandMark className="h-9 w-9 shrink-0 lg:h-10 lg:w-10" />
+              <BrandWordmark className="text-[17px] lg:text-[19px]" />
             </button>
 
             <nav className="hidden items-center gap-1 text-sm lg:flex">

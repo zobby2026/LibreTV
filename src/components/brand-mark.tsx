@@ -29,7 +29,7 @@ export function BrandWordmark({
   dualTone?: boolean;
 }) {
   return (
-    <span className={cn('brand-wordmark inline-flex items-baseline whitespace-nowrap font-semibold tracking-[0.04em]', className)}>
+    <span className={cn('brand-wordmark inline-flex items-baseline whitespace-nowrap font-bold tracking-[0.03em]', className)}>
       {dualTone ? (
         <>
           <span style={{ color: 'var(--a, #E8A856)' }}>{SITE_NAME_PREFIX}</span>
