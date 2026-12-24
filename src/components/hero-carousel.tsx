@@ -127,70 +127,79 @@ export function HeroCarousel({
           return (
             <div
               key={m.id}
-              className="relative flex h-full w-full flex-shrink-0 snap-center flex-col justify-end overflow-hidden"
-              style={{
-                background: `linear-gradient(160deg, rgba(var(--hero-a-rgb), 0.22) 0%, rgba(8,9,11,0.72) 72%, transparent 100%)`,
-              }}
+              className="relative flex h-full w-full flex-shrink-0 snap-center flex-col justify-end overflow-hidden bg-transparent"
             >
-              {/* 双层自适应构图 */}
-              {useBackdrop && backdropUrl ? (
-                <CinemaImg
-                  src={backdropUrl}
-                  alt={m.title}
-                  fetchPriority={isFirst ? 'high' : undefined}
-                  loading={isFirst ? 'eager' : 'lazy'}
-                  decoding="async"
-                  onAllFailed={() => markBackdropBroken(m.id)}
-                  className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
-                />
-              ) : posterUrl ? (
-                <>
+              {/* 背景媒体与暗角统一做底部透明渐隐，100% 无缝融进随海报取色的 #glow 页面背景 */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  WebkitMaskImage:
+                    'linear-gradient(to bottom, black 0%, black 52%, rgba(0,0,0,0.68) 74%, rgba(0,0,0,0.24) 90%, transparent 100%)',
+                  maskImage:
+                    'linear-gradient(to bottom, black 0%, black 52%, rgba(0,0,0,0.68) 74%, rgba(0,0,0,0.24) 90%, transparent 100%)',
+                }}
+              >
+                {/* 双层自适应构图（保留海报原色） */}
+                {useBackdrop && backdropUrl ? (
                   <CinemaImg
-                    src={posterUrl}
-                    alt=""
+                    src={backdropUrl}
+                    alt={m.title}
                     fetchPriority={isFirst ? 'high' : undefined}
                     loading={isFirst ? 'eager' : 'lazy'}
                     decoding="async"
-                    className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover object-center blur-2xl brightness-45"
+                    onAllFailed={() => markBackdropBroken(m.id)}
+                    className="absolute inset-0 h-full w-full object-cover object-center"
                   />
-                  <div className="pointer-events-none absolute inset-0 flex items-center justify-center pb-16 pt-12 lg:items-end lg:justify-end lg:pb-12 lg:pr-20 lg:pt-20">
+                ) : posterUrl ? (
+                  <>
                     <CinemaImg
                       src={posterUrl}
-                      alt={m.title}
+                      alt=""
                       fetchPriority={isFirst ? 'high' : undefined}
                       loading={isFirst ? 'eager' : 'lazy'}
                       decoding="async"
-                      className="h-full max-h-[76%] w-auto max-w-[76%] rounded-2xl object-contain shadow-[0_24px_60px_rgba(0,0,0,0.85)] ring-1 ring-white/15 lg:max-h-[82%]"
+                      className="absolute inset-0 h-full w-full scale-110 object-cover object-center blur-2xl brightness-45"
                     />
-                  </div>
-                </>
-              ) : null}
+                    <div className="absolute inset-0 flex items-center justify-center pb-16 pt-12 lg:items-end lg:justify-end lg:pb-12 lg:pr-20 lg:pt-20">
+                      <CinemaImg
+                        src={posterUrl}
+                        alt={m.title}
+                        fetchPriority={isFirst ? 'high' : undefined}
+                        loading={isFirst ? 'eager' : 'lazy'}
+                        decoding="async"
+                        className="h-full max-h-[76%] w-auto max-w-[76%] rounded-2xl object-contain shadow-[0_24px_60px_rgba(0,0,0,0.85)] ring-1 ring-white/15 lg:max-h-[82%]"
+                      />
+                    </div>
+                  </>
+                ) : null}
 
-              {/* 底部渐进虚化带（保留海报原色，仅把底部雾化融进随海报取色的页面背景） */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 bottom-0 h-[36%] backdrop-blur-xl"
-                style={{
-                  WebkitMaskImage: 'linear-gradient(to top, black 0%, rgba(0,0,0,0.7) 42%, transparent 100%)',
-                  maskImage: 'linear-gradient(to top, black 0%, rgba(0,0,0,0.7) 42%, transparent 100%)',
-                }}
-              />
-              {/* 三段式环境色渐隐遮罩（海报保持原色，底部无缝融入随海报主色变化的网站背景） */}
-              <div
-                className="pointer-events-none absolute inset-0"
-                style={{
-                  background:
-                    'linear-gradient(to top, rgba(var(--hero-a-rgb), 0.28) 0%, rgba(8,9,11,0.72) 24%, rgba(8,9,11,0.38) 54%, rgba(8,9,11,0.10) 100%)',
-                }}
-              />
-              {/* 左侧暗角增强文字可读性（桌面端） */}
-              <div
-                className="pointer-events-none absolute inset-0 hidden lg:block"
-                style={{
-                  background:
-                    'linear-gradient(to right, rgba(8,9,11,0.82) 0%, rgba(8,9,11,0.42) 45%, transparent 78%)',
-                }}
-              />
+                {/* 底部中段柔焦虚化（随底边透明渐隐收口，不产生虚化边界线） */}
+                <div
+                  className="absolute inset-x-0 bottom-0 h-[44%] backdrop-blur-lg"
+                  style={{
+                    WebkitMaskImage:
+                      'linear-gradient(to bottom, transparent 0%, black 42%, black 70%, transparent 100%)',
+                    maskImage:
+                      'linear-gradient(to bottom, transparent 0%, black 42%, black 70%, transparent 100%)',
+                  }}
+                />
+                {/* 左侧暗角增强文字可读性（桌面端，随父层一起底部渐隐） */}
+                <div
+                  className="absolute inset-0 hidden lg:block"
+                  style={{
+                    background:
+                      'linear-gradient(to right, rgba(8,9,11,0.78) 0%, rgba(8,9,11,0.38) 45%, transparent 78%)',
+                  }}
+                />
+                {/* 顶部轻暗角保导航文字可读 */}
+                <div
+                  className="absolute inset-x-0 top-0 h-[28%]"
+                  style={{
+                    background: 'linear-gradient(to bottom, rgba(8,9,11,0.42) 0%, transparent 100%)',
+                  }}
+                />
+              </div>
 
               {/* 前景信息区 */}
               <div className="relative z-10 mx-auto flex w-full max-w-7xl flex-col justify-end px-5 pb-11 lg:px-14 lg:pb-14">
