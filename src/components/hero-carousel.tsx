@@ -27,6 +27,9 @@ interface HeroCarouselProps {
   items: HeroSlideItem[];
   activeIndex: number;
   scrolled: boolean;
+  heroBgColor?: string;
+  heroBgRgb?: string;
+  heroIsDark?: boolean;
   railRef: RefObject<HTMLDivElement | null>;
   onScrollRail: () => void;
   onSelectSlide: (idx: number) => void;
@@ -58,6 +61,9 @@ export function HeroCarousel({
   items,
   activeIndex,
   scrolled,
+  heroBgColor = '#141414',
+  heroBgRgb = '20, 20, 20',
+  heroIsDark = true,
   railRef,
   onScrollRail,
   onSelectSlide,
@@ -127,79 +133,61 @@ export function HeroCarousel({
           return (
             <div
               key={m.id}
-              className="relative flex h-full w-full flex-shrink-0 snap-center flex-col justify-end overflow-hidden bg-transparent"
+              className="relative flex h-full w-full flex-shrink-0 snap-center flex-col justify-end overflow-hidden"
+              style={{ backgroundColor: heroBgColor }}
             >
-              {/* 背景媒体与暗角统一做底部透明渐隐，100% 无缝融进随海报取色的 #glow 页面背景 */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0"
-                style={{
-                  WebkitMaskImage:
-                    'linear-gradient(to bottom, black 0%, black 52%, rgba(0,0,0,0.68) 74%, rgba(0,0,0,0.24) 90%, transparent 100%)',
-                  maskImage:
-                    'linear-gradient(to bottom, black 0%, black 52%, rgba(0,0,0,0.68) 74%, rgba(0,0,0,0.24) 90%, transparent 100%)',
-                }}
-              >
-                {/* 双层自适应构图（保留海报原色） */}
-                {useBackdrop && backdropUrl ? (
+              {/* 双层自适应构图（保留海报原色） */}
+              {useBackdrop && backdropUrl ? (
+                <CinemaImg
+                  src={backdropUrl}
+                  alt={m.title}
+                  fetchPriority={isFirst ? 'high' : undefined}
+                  loading={isFirst ? 'eager' : 'lazy'}
+                  decoding="async"
+                  onAllFailed={() => markBackdropBroken(m.id)}
+                  className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
+                />
+              ) : posterUrl ? (
+                <>
                   <CinemaImg
-                    src={backdropUrl}
-                    alt={m.title}
+                    src={posterUrl}
+                    alt=""
                     fetchPriority={isFirst ? 'high' : undefined}
                     loading={isFirst ? 'eager' : 'lazy'}
                     decoding="async"
-                    onAllFailed={() => markBackdropBroken(m.id)}
-                    className="absolute inset-0 h-full w-full object-cover object-center"
+                    className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover object-center blur-2xl brightness-45"
                   />
-                ) : posterUrl ? (
-                  <>
+                  <div className="pointer-events-none absolute inset-0 flex items-center justify-center pb-16 pt-12 lg:items-end lg:justify-end lg:pb-12 lg:pr-20 lg:pt-20">
                     <CinemaImg
                       src={posterUrl}
-                      alt=""
+                      alt={m.title}
                       fetchPriority={isFirst ? 'high' : undefined}
                       loading={isFirst ? 'eager' : 'lazy'}
                       decoding="async"
-                      className="absolute inset-0 h-full w-full scale-110 object-cover object-center blur-2xl brightness-45"
+                      className="h-full max-h-[76%] w-auto max-w-[76%] rounded-2xl object-contain shadow-[0_24px_60px_rgba(0,0,0,0.85)] ring-1 ring-white/15 lg:max-h-[82%]"
                     />
-                    <div className="absolute inset-0 flex items-center justify-center pb-16 pt-12 lg:items-end lg:justify-end lg:pb-12 lg:pr-20 lg:pt-20">
-                      <CinemaImg
-                        src={posterUrl}
-                        alt={m.title}
-                        fetchPriority={isFirst ? 'high' : undefined}
-                        loading={isFirst ? 'eager' : 'lazy'}
-                        decoding="async"
-                        className="h-full max-h-[76%] w-auto max-w-[76%] rounded-2xl object-contain shadow-[0_24px_60px_rgba(0,0,0,0.85)] ring-1 ring-white/15 lg:max-h-[82%]"
-                      />
-                    </div>
-                  </>
-                ) : null}
+                  </div>
+                </>
+              ) : null}
 
-                {/* 底部中段柔焦虚化（随底边透明渐隐收口，不产生虚化边界线） */}
-                <div
-                  className="absolute inset-x-0 bottom-0 h-[44%] backdrop-blur-lg"
-                  style={{
-                    WebkitMaskImage:
-                      'linear-gradient(to bottom, transparent 0%, black 42%, black 70%, transparent 100%)',
-                    maskImage:
-                      'linear-gradient(to bottom, transparent 0%, black 42%, black 70%, transparent 100%)',
-                  }}
-                />
-                {/* 左侧暗角增强文字可读性（桌面端，随父层一起底部渐隐） */}
-                <div
-                  className="absolute inset-0 hidden lg:block"
-                  style={{
-                    background:
-                      'linear-gradient(to right, rgba(8,9,11,0.78) 0%, rgba(8,9,11,0.38) 45%, transparent 78%)',
-                  }}
-                />
-                {/* 顶部轻暗角保导航文字可读 */}
-                <div
-                  className="absolute inset-x-0 top-0 h-[28%]"
-                  style={{
-                    background: 'linear-gradient(to bottom, rgba(8,9,11,0.42) 0%, transparent 100%)',
-                  }}
-                />
-              </div>
+              {/* 严格复刻 YingxiaHarmony DiscoverTab.ets 4 段线性渐变，100% 实色收口到同一纯色背景 */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 transition-[background] duration-500 ease-out"
+                style={{
+                  background: `linear-gradient(to bottom, rgba(0,0,0,0.34) 0%, rgba(0,0,0,0) 28%, rgba(${heroBgRgb}, 0.45) 62%, ${heroBgColor} 100%)`,
+                }}
+              />
+              {/* 左侧轻暗角增强桌面端文字可读性（底部同步过渡到透明避免接缝） */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 hidden lg:block"
+                style={{
+                  background: heroIsDark
+                    ? 'linear-gradient(to right, rgba(0,0,0,0.52) 0%, rgba(0,0,0,0.22) 42%, rgba(0,0,0,0) 76%)'
+                    : 'linear-gradient(to right, rgba(255,255,255,0.42) 0%, rgba(255,255,255,0.14) 42%, rgba(255,255,255,0) 76%)',
+                }}
+              />
 
               {/* 前景信息区 */}
               <div className="relative z-10 mx-auto flex w-full max-w-7xl flex-col justify-end px-5 pb-11 lg:px-14 lg:pb-14">
@@ -221,12 +209,18 @@ export function HeroCarousel({
                       compact
                     />
                     {metaLine && (
-                      <span className="font-mono text-xs text-white/70">{metaLine}</span>
+                      <span className={`font-mono text-xs ${heroIsDark ? 'text-white/75' : 'text-[#141414]/75'}`}>
+                        {metaLine}
+                      </span>
                     )}
                   </div>
 
                   {m.overview && (
-                    <p className="mb-5 line-clamp-2 max-w-lg text-xs leading-relaxed text-[#f3efe6]/82 lg:text-sm">
+                    <p
+                      className={`mb-5 line-clamp-2 max-w-lg text-xs leading-relaxed lg:text-sm ${
+                        heroIsDark ? 'text-[#f3efe6]/84' : 'text-[#141414]/82'
+                      }`}
+                    >
                       {m.overview}
                     </p>
                   )}
@@ -235,7 +229,11 @@ export function HeroCarousel({
                     <button
                       type="button"
                       onClick={() => onOpenDetail(m)}
-                      className="glass inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-xs font-medium text-[#f3efe6] transition hover:bg-white/15 active:scale-95 lg:px-6 lg:py-2.5 lg:text-sm"
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-5 py-2 text-xs font-medium backdrop-blur-md transition active:scale-95 lg:px-6 lg:py-2.5 lg:text-sm ${
+                        heroIsDark
+                          ? 'border-white/15 bg-white/10 text-[#f3efe6] hover:bg-white/18'
+                          : 'border-black/15 bg-black/10 text-[#141414] hover:bg-black/18'
+                      }`}
                     >
                       <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true">
                         <circle cx="12" cy="12" r="9" />
@@ -269,7 +267,13 @@ export function HeroCarousel({
                 aria-label={`切换到 ${m.title}`}
                 onClick={() => onSelectSlide(idx)}
                 className={`h-1.5 rounded-full transition-all duration-300 ${
-                  isActive ? 'w-6 bg-[#f3efe6]' : 'w-1.5 bg-white/35 hover:bg-white/60'
+                  isActive
+                    ? heroIsDark
+                      ? 'w-6 bg-white'
+                      : 'w-6 bg-[#141414]'
+                    : heroIsDark
+                      ? 'w-1.5 bg-white/35 hover:bg-white/60'
+                      : 'w-1.5 bg-black/25 hover:bg-black/45'
                 }`}
               />
             );
