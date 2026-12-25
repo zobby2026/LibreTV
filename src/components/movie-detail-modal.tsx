@@ -6,7 +6,9 @@ import type { SiliconProbeResult } from '@/app/api/silicon/probe/route';
 import type { SiliconEpisodeMeta, SiliconSeasonPayload } from '@/app/api/silicon/season/route';
 import type { SiliconSourceHit } from '@/app/api/silicon/search/route';
 import type { CleanedPlayRoute } from '@/lib/cms-routes';
+import { db, type HistoryEntry } from '@/lib/db';
 import { findEpisodeIndexInRoute, isAirDateUnaired, isSpecialEpisodeName } from '@/lib/episode-matcher';
+import { formatFinishEtaCopy } from '@/lib/finish-eta';
 import { extractPosterPaint, type PosterPaint } from '@/lib/palette';
 import {
   inferSiliconMediaType,
@@ -343,19 +345,6 @@ function formatMonthDay(rawDate: string): string {
   return `${Number(m[2])}月${Number(m[3])}日`;
 }
 
-function formatFinishEta(minutes: number, nowMs: number): string {
-  if (!Number.isFinite(minutes) || minutes <= 0) return '';
-  const now = new Date(nowMs);
-  const finish = new Date(nowMs + Math.round(minutes) * 60_000);
-  const hh = String(finish.getHours()).padStart(2, '0');
-  const mm = String(finish.getMinutes()).padStart(2, '0');
-  const isNextDay =
-    finish.getFullYear() !== now.getFullYear() ||
-    finish.getMonth() !== now.getMonth() ||
-    finish.getDate() !== now.getDate();
-  return isNextDay ? `预计次日 ${hh}:${mm} 看完` : `预计 ${hh}:${mm} 看完`;
-}
-
 /**
  * 映匣风格影片详情页 / 弹窗（桌面端双栏 + 移动端单栏）：
  * - Hero 背景静音自动播放预告片（IMDb GraphQL + CMS MP4 兜底，视口离开自动暂停，进正片立即释放）
@@ -419,6 +408,7 @@ export function MovieDetailModal({
   const [trailerPaused, setTrailerPaused] = useState(false);
   const [trailerFailed, setTrailerFailed] = useState(false);
   const [etaNowMs, setEtaNowMs] = useState(() => Date.now());
+  const [savedHistory, setSavedHistory] = useState<HistoryEntry | null>(null);
 
   const destroyHeroHls = useCallback(() => {
     if (heroHlsRef.current) {
@@ -717,11 +707,52 @@ export function MovieDetailModal({
     return () => window.clearTimeout(timer);
   }, [heroTrailerUrl, trailerDeferred, trailerPlaying, trailerPaused, trailerFailed, destroyHeroHls]);
 
-  // 每分钟刷新「预计几点看完」
+  // 可见期间每 30 秒刷新「预计几点看完」，切后台/退出页面时清理定时器
   useEffect(() => {
-    const timer = window.setInterval(() => setEtaNowMs(Date.now()), 60_000);
-    return () => window.clearInterval(timer);
+    let timer: number | null = null;
+    const stop = () => {
+      if (timer !== null) {
+        window.clearInterval(timer);
+        timer = null;
+      }
+    };
+    const start = () => {
+      stop();
+      setEtaNowMs(Date.now());
+      timer = window.setInterval(() => setEtaNowMs(Date.now()), 30_000);
+    };
+    const onVisibility = () => {
+      if (document.hidden) stop();
+      else start();
+    };
+    if (!document.hidden) start();
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      stop();
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, []);
+
+  // 读取 IndexedDB 中当前影片的观看进度（供续播判断与「剩余 <= 15 分钟」文案使用）
+  useEffect(() => {
+    let cancelled = false;
+    const normTitle = normalizeTitleForMatch(movie.t);
+    void db.history
+      .orderBy('timestamp')
+      .reverse()
+      .toArray()
+      .then((list) => {
+        if (cancelled) return;
+        const matched = list.find((h) => normalizeTitleForMatch(h.title) === normTitle) ?? null;
+        setSavedHistory(matched);
+      })
+      .catch(() => {
+        if (!cancelled) setSavedHistory(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [movie.t, movieId]);
 
   const rawBanner =
     details?.backdropProxy ||
@@ -1402,18 +1433,77 @@ export function MovieDetailModal({
     return '';
   }, [isSeriesLike, details?.status, seasonEpisodes, quickEpisodes.length]);
 
-  const etaRuntimeMinutes = useMemo(() => {
-    if (isSeriesLike) {
-      const firstAired = seasonEpisodes.find((ep) => !isAirDateUnaired(ep.airDate));
-      return firstAired?.runtime || seasonEpisodes[0]?.runtime || details?.runtime || 0;
-    }
-    return details?.runtime || 0;
-  }, [isSeriesLike, seasonEpisodes, details?.runtime]);
+  const primaryPlayTarget = useMemo(() => {
+    const eps = activeHit?.episodes || [];
+    const savedPosSec =
+      savedHistory && savedHistory.playbackPosition > 5 ? savedHistory.playbackPosition : 0;
+    const isContinue = Boolean(savedPosSec > 0 && (!isSeriesLike || eps.length === 0 || savedHistory!.episodeIndex < eps.length));
+    const targetEpisodeIndex = isContinue ? Math.max(0, Math.min(savedHistory!.episodeIndex || 0, Math.max(0, eps.length - 1))) : 0;
+    const targetEpisode = eps[targetEpisodeIndex];
 
-  const finishEtaLabel = useMemo(
-    () => formatFinishEta(etaRuntimeMinutes, etaNowMs),
-    [etaRuntimeMinutes, etaNowMs]
+    const airedSeasonEps = seasonEpisodes.filter((ep) => !isAirDateUnaired(ep.airDate));
+    const hasUnairedNext = seasonEpisodes.some((ep) => isAirDateUnaired(ep.airDate));
+    const isLastEpisode = !isSeriesLike
+      ? true
+      : airedSeasonEps.length > 0
+        ? !hasUnairedNext && targetEpisodeIndex >= airedSeasonEps.length - 1
+        : eps.length > 0
+          ? !hasUnairedNext && targetEpisodeIndex >= eps.length - 1
+          : true;
+
+    // 优先取记录中的真实片源 duration（秒），否则回退到 TMDB 单集/影片时长（分钟）
+    const metaMinutes = isSeriesLike
+      ? (seasonEpisodes[targetEpisodeIndex]?.runtime ||
+          airedSeasonEps[0]?.runtime ||
+          seasonEpisodes[0]?.runtime ||
+          details?.runtime ||
+          0)
+      : (details?.runtime || 0);
+    const totalMs =
+      savedHistory && savedHistory.duration > 60
+        ? Math.round(savedHistory.duration * 1000)
+        : metaMinutes > 0
+          ? Math.round(metaMinutes * 60_000)
+          : 0;
+    const positionMs = isContinue ? Math.round(savedPosSec * 1000) : 0;
+
+    return {
+      isContinue,
+      isTv: isSeriesLike,
+      isLastEpisode,
+      totalMs,
+      positionMs,
+      episodeIndex: targetEpisodeIndex,
+      episodeUrl: targetEpisode?.url,
+    };
+  }, [activeHit?.episodes, details?.runtime, isSeriesLike, savedHistory, seasonEpisodes]);
+
+  const finishEtaCopy = useMemo(
+    () =>
+      formatFinishEtaCopy(
+        {
+          isContinue: primaryPlayTarget.isContinue,
+          isTv: primaryPlayTarget.isTv,
+          isLastEpisode: primaryPlayTarget.isLastEpisode,
+          totalMs: primaryPlayTarget.totalMs,
+          positionMs: primaryPlayTarget.positionMs,
+        },
+        etaNowMs
+      ),
+    [primaryPlayTarget, etaNowMs]
   );
+
+  const playNow = useCallback(() => {
+    if (!activeHit) return;
+    if (primaryPlayTarget.isContinue && primaryPlayTarget.episodeUrl) {
+      triggerPlay(activeHit.hit, {
+        index: primaryPlayTarget.episodeIndex,
+        episodeUrl: primaryPlayTarget.episodeUrl,
+      });
+      return;
+    }
+    triggerPlay(activeHit.hit);
+  }, [activeHit, primaryPlayTarget, triggerPlay]);
 
   return (
     <div
@@ -1632,13 +1722,22 @@ export function MovieDetailModal({
               {activeHit && activeHit.assessment.score >= 50 ? (
                 <button
                   type="button"
-                  onClick={() => triggerPlay(activeHit.hit)}
-                  className="inline-flex items-center gap-2 rounded-full bg-[#f3efe6] px-6 py-2.5 text-xs font-semibold text-[#08090b] transition hover:bg-white active:scale-95 lg:text-sm"
+                  onClick={playNow}
+                  className={`inline-flex flex-col items-center justify-center rounded-full bg-[#f3efe6] px-6 text-[#0c0c0e] transition hover:bg-white active:scale-95 ${
+                    finishEtaCopy ? 'py-1.5' : 'py-2.5'
+                  }`}
                 >
-                  <svg className="h-3.5 w-3.5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M8 5v14l11-7z" />
-                  </svg>
-                  <span>立即播放</span>
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold leading-tight lg:text-sm">
+                    <svg className="h-3.5 w-3.5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M8 5v14l11-7z" />
+                    </svg>
+                    <span>{primaryPlayTarget.isContinue ? '继续播放' : '立即播放'}</span>
+                  </span>
+                  {finishEtaCopy && (
+                    <span className="mt-0.5 text-[10px] font-normal leading-tight text-[#0c0c0e]/70">
+                      {finishEtaCopy}
+                    </span>
+                  )}
                 </button>
               ) : activeHit ? (
                 <button
@@ -1664,16 +1763,6 @@ export function MovieDetailModal({
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-[#6fcf97]/25 bg-[#6fcf97]/10 px-3 py-1.5 font-mono text-[11px] text-[#6fcf97]">
                   <span>{resolutionLabel(activeHit.probe.resolutionHeight) || '直链可用'}</span>
                   <span className="opacity-75">· {activeHit.probe.latencyMs}ms</span>
-                </span>
-              )}
-
-              {finishEtaLabel && (
-                <span className="inline-flex items-center gap-1 font-mono text-[11px] text-white/65">
-                  <svg className="h-3.5 w-3.5 text-white/50" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true">
-                    <circle cx="12" cy="12" r="9" />
-                    <path strokeLinecap="round" d="M12 7v5l3 2" />
-                  </svg>
-                  <span>{finishEtaLabel}</span>
                 </span>
               )}
             </div>
