@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-27T23:25:49.827Z",
+  "updated_at": "2026-12-29T02:44:14.166Z",
   "source": "douban",
   "hero": [
     {
@@ -15,7 +15,7 @@
       "ty": "电影",
       "kind": "电影",
       "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fm_ratio_poster%2Fpublic%2Fp2936595686.jpg",
-      "backdrop": "/api/img/w780/s4v0UX1anfXm0UvloLsTTJ4v222.jpg",
+      "backdrop": "/api/img/w780/tXNt66khUBZcusc22INKCeGRr4l.jpg",
       "w": "2026 / 美国 / 动作 科幻 冒险 / 安东尼·罗素 乔·罗素 / 小罗伯特·唐尼 克里斯·埃文斯"
     },
     {
@@ -115,6 +115,22 @@
       "w": "2026 / 新加坡 西班牙 意大利 / 动画 / 韩蕴光 劳尔·加西亚 / 符芳榕 孙政"
     },
     {
+      "id": "db_36915988",
+      "t": "饥饿游戏：收获日出",
+      "y": 2026,
+      "d": "2026",
+      "r": 6.3,
+      "a": "#f47691",
+      "b": "#2b0f18",
+      "accentColor": "#f47691",
+      "accentRgb": "244, 118, 145",
+      "ty": "电影",
+      "kind": "电影",
+      "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fm_ratio_poster%2Fpublic%2Fp2937429510.jpg",
+      "backdrop": "/api/img/w780/aqFZcr2dxSZ2UwWSo1WC6C0rwDf.jpg",
+      "w": "2026 / 美国 / 动作 科幻 冒险 / 弗朗西斯·劳伦斯 / 约瑟夫·扎达 杰西·普莱蒙"
+    },
+    {
       "id": "db_35496649",
       "t": "西游记之真假美猴王",
       "y": 2026,
@@ -145,22 +161,6 @@
       "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fm_ratio_poster%2Fpublic%2Fp2937802985.jpg",
       "backdrop": "/api/img/w780/9vVJCgiUJXbUSFOz1P4QOxHYnUU.jpg",
       "w": "2026 / 美国 英国 / 剧情 爱情 奇幻 / 埃莉诺·威尔逊 亚历克斯·休斯顿·费希尔 / 奥利维娅·科尔曼 亚历山大·斯卡斯加德"
-    },
-    {
-      "id": "db_39049133",
-      "t": "王俊凯“当·潮汐漫溢”演唱会",
-      "y": 2026,
-      "d": "2026",
-      "r": 0,
-      "a": "#f18e50",
-      "b": "#2b1608",
-      "accentColor": "#f18e50",
-      "accentRgb": "241, 142, 80",
-      "ty": "电影",
-      "kind": "电影",
-      "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fm_ratio_poster%2Fpublic%2Fp2938103910.jpg",
-      "backdrop": "",
-      "w": "2026 / 中国大陆 / 纪录片 音乐 / 王俊凯"
     }
   ],
   "boards": [
@@ -282,6 +282,22 @@
           "w": "2026 / 新加坡 西班牙 意大利 / 动画 / 韩蕴光 劳尔·加西亚 / 符芳榕 孙政"
         },
         {
+          "id": "db_36915988",
+          "t": "饥饿游戏：收获日出",
+          "y": 2026,
+          "d": "2026",
+          "r": 6.3,
+          "a": "#f47691",
+          "b": "#2b0f18",
+          "accentColor": "#f47691",
+          "accentRgb": "244, 118, 145",
+          "ty": "电影",
+          "kind": "电影",
+          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fm_ratio_poster%2Fpublic%2Fp2937429510.jpg",
+          "backdrop": "",
+          "w": "2026 / 美国 / 动作 科幻 冒险 / 弗朗西斯·劳伦斯 / 约瑟夫·扎达 杰西·普莱蒙"
+        },
+        {
           "id": "db_35496649",
           "t": "西游记之真假美猴王",
           "y": 2026,
@@ -312,22 +328,6 @@
           "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fm_ratio_poster%2Fpublic%2Fp2937802985.jpg",
           "backdrop": "",
           "w": "2026 / 美国 英国 / 剧情 爱情 奇幻 / 埃莉诺·威尔逊 亚历克斯·休斯顿·费希尔 / 奥利维娅·科尔曼 亚历山大·斯卡斯加德"
-        },
-        {
-          "id": "db_39049133",
-          "t": "王俊凯“当·潮汐漫溢”演唱会",
-          "y": 2026,
-          "d": "2026",
-          "r": 0,
-          "a": "#f18e50",
-          "b": "#2b1608",
-          "accentColor": "#f18e50",
-          "accentRgb": "241, 142, 80",
-          "ty": "电影",
-          "kind": "电影",
-          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fm_ratio_poster%2Fpublic%2Fp2938103910.jpg",
-          "backdrop": "",
-          "w": "2026 / 中国大陆 / 纪录片 音乐 / 王俊凯"
         }
       ]
     },
@@ -357,7 +357,7 @@
           "t": "梦响年代",
           "y": 2026,
           "d": "2026",
-          "r": 9.1,
+          "r": 9,
           "a": "#f4cc7b",
           "b": "#29200b",
           "accentColor": "#f4cc7b",
@@ -367,6 +367,38 @@
           "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2938330984.jpg",
           "backdrop": "",
           "w": "2026 / 韩国 / 剧情 爱情 历史 / 李允正 / 宋慧乔 孔刘"
+        },
+        {
+          "id": "db_34607563",
+          "t": "第二个信号",
+          "y": 2026,
+          "d": "2026",
+          "r": 9,
+          "a": "#f4cc7b",
+          "b": "#29200b",
+          "accentColor": "#f4cc7b",
+          "accentRgb": "244, 204, 123",
+          "ty": "剧集",
+          "kind": "剧集",
+          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937733355.jpg",
+          "backdrop": "",
+          "w": "2026 / 韩国 / 剧情 悬疑 犯罪 / 安泰镇 / 李帝勋 金惠秀"
+        },
+        {
+          "id": "db_36640248",
+          "t": "美顺与长生",
+          "y": 2026,
+          "d": "2026",
+          "r": 0,
+          "a": "#7be0f4",
+          "b": "#0b2026",
+          "accentColor": "#7be0f4",
+          "accentRgb": "123, 224, 244",
+          "ty": "剧集",
+          "kind": "剧集",
+          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2938489689.jpg",
+          "backdrop": "",
+          "w": "2026 / 中国大陆 / 剧情 / 李路 / 黄轩 刘浩存"
         },
         {
           "id": "db_36449422",
@@ -433,22 +465,6 @@
           "w": "2026 / 中国大陆 / 剧情 / 陈小明 章攀 / 贾静雯 陈靖可"
         },
         {
-          "id": "db_34607563",
-          "t": "第二个信号",
-          "y": 2026,
-          "d": "2026",
-          "r": 9,
-          "a": "#f4cc7b",
-          "b": "#29200b",
-          "accentColor": "#f4cc7b",
-          "accentRgb": "244, 204, 123",
-          "ty": "剧集",
-          "kind": "剧集",
-          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937733355.jpg",
-          "backdrop": "",
-          "w": "2026 / 韩国 / 剧情 悬疑 犯罪 / 安泰镇 / 李帝勋 金惠秀"
-        },
-        {
           "id": "db_36883926",
           "t": "心诉",
           "y": 2026,
@@ -479,22 +495,6 @@
           "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2938085795.jpg",
           "backdrop": "",
           "w": "2026 / 美国 法国 / 剧情 喜剧 爱情 / 安德鲁·弗莱明 / 莉莉·柯林斯 菲利平·勒鲁瓦-博利约"
-        },
-        {
-          "id": "db_37463990",
-          "t": "疾风劲草",
-          "y": 2026,
-          "d": "2026",
-          "r": 6.6,
-          "a": "#7be582",
-          "b": "#0d2412",
-          "accentColor": "#7be582",
-          "accentRgb": "123, 229, 130",
-          "ty": "剧集",
-          "kind": "剧集",
-          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937884538.jpg",
-          "backdrop": "",
-          "w": "2026 / 中国大陆 / 剧情 悬疑 犯罪 / 郑晓龙 金晔 / 郭京飞 宋茜"
         }
       ]
     },
@@ -503,6 +503,23 @@
       "name": "华语热播",
       "sub": "国产剧风向",
       "items": [
+        {
+          "id": "db_36640248",
+          "t": "美顺与长生",
+          "y": 2026,
+          "d": "2026",
+          "r": 0,
+          "a": "#7be0f4",
+          "b": "#0b2026",
+          "accentColor": "#7be0f4",
+          "accentRgb": "123, 224, 244",
+          "ty": "剧集",
+          "kind": "剧集",
+          "rg": "大陆",
+          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2938489689.jpg",
+          "backdrop": "",
+          "w": "2026 / 中国大陆 / 剧情 / 李路 / 黄轩 刘浩存"
+        },
         {
           "id": "db_36449422",
           "t": "明日乐园",
@@ -655,23 +672,6 @@
           "poster": "/api/img?url=https%3A%2F%2Fimg2.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937593221.jpg",
           "backdrop": "",
           "w": "2026 / 中国大陆 / 剧情 古装 / 张黎 / 成毅 林更新"
-        },
-        {
-          "id": "db_36689621",
-          "t": "今天是太阳雨",
-          "y": 2026,
-          "d": "2026",
-          "r": 7.9,
-          "a": "#7be582",
-          "b": "#0d2412",
-          "accentColor": "#7be582",
-          "accentRgb": "123, 229, 130",
-          "ty": "剧集",
-          "kind": "剧集",
-          "rg": "大陆",
-          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2935903589.jpg",
-          "backdrop": "",
-          "w": "2026 / 中国大陆 / 剧情 爱情 / 猫的树 / 杨超越 董思成"
         }
       ]
     },
@@ -685,7 +685,7 @@
           "t": "梦响年代",
           "y": 2026,
           "d": "2026",
-          "r": 9.1,
+          "r": 9,
           "a": "#f4cc7b",
           "b": "#29200b",
           "accentColor": "#f4cc7b",
@@ -715,23 +715,6 @@
           "w": "2026 / 韩国 / 剧情 悬疑 犯罪 / 安泰镇 / 李帝勋 金惠秀"
         },
         {
-          "id": "db_37417403",
-          "t": "重返你的球场",
-          "y": 2026,
-          "d": "2026",
-          "r": 0,
-          "a": "#f47691",
-          "b": "#2b0f18",
-          "accentColor": "#f47691",
-          "accentRgb": "244, 118, 145",
-          "ty": "剧集",
-          "kind": "剧集",
-          "rg": "日韩",
-          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937946994.jpg",
-          "backdrop": "",
-          "w": "2026 / 韩国 / 剧情 爱情 运动 / 李尚烨 姜彩媛 / 韩孝周 孔明"
-        },
-        {
           "id": "db_38540863",
           "t": "新生",
           "y": 2026,
@@ -747,6 +730,23 @@
           "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2933786587.jpg",
           "backdrop": "",
           "w": "2026 / 泰国 韩国 / 张哲洙 / 胡博文 陈建宇"
+        },
+        {
+          "id": "db_37417403",
+          "t": "重返你的球场",
+          "y": 2026,
+          "d": "2026",
+          "r": 0,
+          "a": "#f47691",
+          "b": "#2b0f18",
+          "accentColor": "#f47691",
+          "accentRgb": "244, 118, 145",
+          "ty": "剧集",
+          "kind": "剧集",
+          "rg": "日韩",
+          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937946994.jpg",
+          "backdrop": "",
+          "w": "2026 / 韩国 / 剧情 爱情 运动 / 李尚烨 姜彩媛 / 韩孝周 孔明"
         },
         {
           "id": "db_37806882",
@@ -834,21 +834,21 @@
           "w": "2026 / 韩国 / 喜剧 恐怖 奇幻 / 金多珉 / 李宰旭 高旻示"
         },
         {
-          "id": "db_37172392",
-          "t": "好搭档2",
+          "id": "db_37469806",
+          "t": "天赋",
           "y": 2026,
           "d": "2026",
-          "r": 7.8,
-          "a": "#e86e4f",
-          "b": "#2b130e",
-          "accentColor": "#e86e4f",
-          "accentRgb": "232, 110, 79",
+          "r": 6.9,
+          "a": "#7be0f4",
+          "b": "#0b2026",
+          "accentColor": "#7be0f4",
+          "accentRgb": "123, 224, 244",
           "ty": "剧集",
           "kind": "剧集",
           "rg": "日韩",
-          "poster": "/api/img?url=https%3A%2F%2Fimg2.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2937370941.jpg",
+          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2936844552.jpg",
           "backdrop": "",
-          "w": "2026 / 韩国 / 剧情 / 徐闵静 / 张娜拉 金惠奫"
+          "w": "2026 / 韩国 / 奇幻 运动 / 金奎泰 / 金宇彬 徐恩秀"
         }
       ]
     },
@@ -857,6 +857,22 @@
       "name": "动画榜",
       "sub": "高分新番热播",
       "items": [
+        {
+          "id": "db_37193332",
+          "t": "学生会也有洞！",
+          "y": 2026,
+          "d": "2026",
+          "r": 8.4,
+          "a": "#7be582",
+          "b": "#0d2412",
+          "accentColor": "#7be582",
+          "accentRgb": "123, 229, 130",
+          "ty": "剧集",
+          "kind": "动画",
+          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2935222216.jpg",
+          "backdrop": "",
+          "w": "2026 / 日本 / 喜剧 动画 / 龙轮直征 / 坂田将吾 白石晴香"
+        },
         {
           "id": "db_35170007",
           "t": "雪中悍刀行",
@@ -872,22 +888,6 @@
           "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2938355163.jpg",
           "backdrop": "",
           "w": "2026 / 中国大陆 / 剧情 动作 动画 武侠 古装 / 赵勇 马华 / 余昌宇 贺文潇"
-        },
-        {
-          "id": "db_38540867",
-          "t": "冰之城墙 第2季",
-          "y": 2026,
-          "d": "2026",
-          "r": 8.3,
-          "a": "#7be582",
-          "b": "#0d2412",
-          "accentColor": "#7be582",
-          "accentRgb": "123, 229, 130",
-          "ty": "剧集",
-          "kind": "动画",
-          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2935297047.jpg",
-          "backdrop": "",
-          "w": "2026 / 日本 / 喜剧 爱情 动画 / 万球 / 永濑安奈 和泉风花"
         },
         {
           "id": "db_38594602",
@@ -922,8 +922,8 @@
           "w": "2026 / 日本 / 剧情 动画 奇幻 / 佐藤龙雄 / 浦和希 永濑安奈"
         },
         {
-          "id": "db_37193332",
-          "t": "学生会也有洞！",
+          "id": "db_38540867",
+          "t": "冰之城墙 第2季",
           "y": 2026,
           "d": "2026",
           "r": 8.3,
@@ -933,9 +933,9 @@
           "accentRgb": "123, 229, 130",
           "ty": "剧集",
           "kind": "动画",
-          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2935222216.jpg",
+          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2935297047.jpg",
           "backdrop": "",
-          "w": "2026 / 日本 / 喜剧 动画 / 龙轮直征 / 坂田将吾 白石晴香"
+          "w": "2026 / 日本 / 喜剧 爱情 动画 / 万球 / 永濑安奈 和泉风花"
         },
         {
           "id": "db_37813694",
@@ -954,22 +954,6 @@
           "w": "2026 / 日本 / 剧情 科幻 动画 / 汤川敦之 / 内山昂辉 寿美菜子"
         },
         {
-          "id": "db_37247391",
-          "t": "某暗部的少女共栖",
-          "y": 2026,
-          "d": "2026",
-          "r": 7.4,
-          "a": "#f2a463",
-          "b": "#2a1a0c",
-          "accentColor": "#f2a463",
-          "accentRgb": "242, 164, 99",
-          "ty": "剧集",
-          "kind": "动画",
-          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2935714559.jpg",
-          "backdrop": "",
-          "w": "2026 / 日本 / 剧情 喜剧 科幻 动画 / 长井龙雪 / 小清水亚美 洲崎绫"
-        },
-        {
           "id": "db_37426245",
           "t": "药屋少女的呢喃 第三季",
           "y": 2026,
@@ -984,6 +968,22 @@
           "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2934974126.jpg",
           "backdrop": "",
           "w": "2026 / 日本 / 动画 / 笔坂明规 / 悠木碧 大冢刚央"
+        },
+        {
+          "id": "db_37352866",
+          "t": "黑色五叶草 第二季",
+          "y": 2026,
+          "d": "2026",
+          "r": 9.1,
+          "a": "#f4cc7b",
+          "b": "#29200b",
+          "accentColor": "#f4cc7b",
+          "accentRgb": "244, 204, 123",
+          "ty": "剧集",
+          "kind": "动画",
+          "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2933756095.jpg",
+          "backdrop": "",
+          "w": "2026 / 日本 / 动画 奇幻 冒险 / 种村绫隆 / 梶原岳人 岛崎信长"
         },
         {
           "id": "db_37923549",
@@ -1002,20 +1002,20 @@
           "w": "2026 / 日本 / 动画 / 小川优树 / 铃木爱奈 濑户麻沙美"
         },
         {
-          "id": "db_36912925",
-          "t": "火旺",
+          "id": "db_37247391",
+          "t": "某暗部的少女共栖",
           "y": 2026,
           "d": "2026",
-          "r": 0,
-          "a": "#a37bf4",
-          "b": "#1b112e",
-          "accentColor": "#a37bf4",
-          "accentRgb": "163, 123, 244",
+          "r": 7.4,
+          "a": "#f2a463",
+          "b": "#2a1a0c",
+          "accentColor": "#f2a463",
+          "accentRgb": "242, 164, 99",
           "ty": "剧集",
           "kind": "动画",
-          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2938044898.jpg",
+          "poster": "/api/img?url=https%3A%2F%2Fimg3.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2935714559.jpg",
           "backdrop": "",
-          "w": "2026 / 中国大陆 / 动画 奇幻 / 陈柏亦 王剑 / 魏一凡 荆俊威"
+          "w": "2026 / 日本 / 剧情 喜剧 科幻 动画 / 长井龙雪 / 小清水亚美 洲崎绫"
         }
       ]
     },
@@ -1045,7 +1045,7 @@
           "t": "罗摩衍那：传奇崛起",
           "y": 2026,
           "d": "2026",
-          "r": 8.4,
+          "r": 8.3,
           "a": "#a37bf4",
           "b": "#1b112e",
           "accentColor": "#a37bf4",
@@ -1150,7 +1150,7 @@
           "kind": "电影",
           "poster": "/api/img?url=https%3A%2F%2Fimg9.doubanio.com%2Fview%2Fphoto%2Fs_ratio_poster%2Fpublic%2Fp2938412184.jpg",
           "backdrop": "",
-          "w": "2026 / 美国 加拿大 西班牙 / 喜剧 科幻 动画 犯罪 冒险 / 布拉德·伯德 / 山姆·洛克威尔 斯嘉丽·约翰逊"
+          "w": "2026 / 美国 加拿大 西班牙 / 喜剧 动作 科幻 动画 悬疑 家庭 犯罪 冒险 / 布拉德·伯德 / 山姆·洛克威尔 斯嘉丽·约翰逊"
         },
         {
           "id": "db_35295315",
@@ -1198,10 +1198,10 @@
     },
     {
       "id": "ed_mood_2",
-      "badge": "🌙 周日放映指南",
-      "title": "周日晚上的电子布洛芬：3 部看完心情变轻的片",
+      "badge": "🌙 周二放映指南",
+      "title": "周二晚上的电子布洛芬：3 部看完心情变轻的片",
       "sub": "零压力下饭与情绪充电",
-      "query": "适合周日晚上放松解压、节奏轻快、画面治愈的高分电影或剧集",
+      "query": "适合周二晚上放松解压、节奏轻快、画面治愈的高分电影或剧集",
       "accent": "#5ea8ff"
     },
     {
@@ -1225,9 +1225,9 @@
     },
     {
       "emoji": "🎬",
-      "label": "周日片单",
+      "label": "周二片单",
       "sub": "今日专属氛围",
-      "query": "适合周日看的氛围感强、口碑在线的电影",
+      "query": "适合周二看的氛围感强、口碑在线的电影",
       "bg": "linear-gradient(135deg,#1d2d44,#0b1320)",
       "hot": true,
       "slot": "any"
@@ -1235,7 +1235,7 @@
   ],
   "placeholders": [
     "像《复仇者联盟5》一样停不下来的反转悬疑",
-    "周日晚上的电子布洛芬轻喜剧",
+    "周二晚上的电子布洛芬轻喜剧",
     "近期豆瓣口碑爆棚、后劲极大的佳片",
     "除了《悲惨世界》，再来部冷门高分片"
   ]
